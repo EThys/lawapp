@@ -11,11 +11,14 @@ import { isApiEnabled } from '@/config/features'
 import { resolveApiBase, resolveAuthBase } from '@/config/api'
 import { bootLoadInterruptedMessage, bootStartFailedMessage } from '@/utils/userFacingErrors'
 import { redirectWwwHostToApex } from '@/utils/canonicalHost'
+import { captureAndStripOAuthParamsFromUrl } from '@/utils/googleOAuth'
 
 /** Filet de sécurité si le script inline d’index.html n’a pas tourné. */
 if (redirectWwwHostToApex()) {
-  // Navigation vers lawapp50.com (sans www) — ne pas monter Vue.
+  // Navigation vers lawapp50.com (sans www) - ne pas monter Vue.
 } else {
+  // Avant Vue Router : récupérer les JWT Google de l’URL et les retirer (évite fuite + session perdue).
+  captureAndStripOAuthParamsFromUrl()
   bootApp()
 }
 
@@ -53,12 +56,15 @@ async function bootstrap() {
     )
   }
   if (import.meta.env.DEV && !isApiEnabled()) {
-    console.warn('[LawApp] VITE_USE_API=false — aucun appel HTTP backend (données démo locales).')
+    console.warn('[LawApp] VITE_USE_API=false - aucun appel HTTP backend (données démo locales).')
   }
   if (!isApiEnabled()) {
     await seedDemoData()
     refreshDemoLiveData()
   }
+
+  // Au cas où l’URL aurait encore des params OAuth (HMR / ordre de boot).
+  captureAndStripOAuthParamsFromUrl()
 
   const app = createApp(App)
   app.config.errorHandler = (err, _instance, info) => {

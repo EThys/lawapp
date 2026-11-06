@@ -63,14 +63,15 @@ export async function deleteAccountApi(): Promise<ApiMessageResponse> {
   return res ?? { message: 'Compte supprimé.' }
 }
 
-/** Redirection OAuth Google (GET /api/auth/google). */
+/** Redirection OAuth Google (GET /api/auth/google → Spring oauth2/authorization/google). */
 export function getGoogleAuthRedirectUrl(): string {
   const origin = resolveBackendOrigin()
   if (origin) return `${origin}/api/auth/google`
+  // Dev : proxy Vite `/api` → backend
   return '/api/auth/google'
 }
 
 /** Déclenche la redirection navigateur vers Google OAuth. */
 export function redirectToGoogleAuth(): void {
-  window.location.href = getGoogleAuthRedirectUrl()
+  window.location.assign(getGoogleAuthRedirectUrl())
 }

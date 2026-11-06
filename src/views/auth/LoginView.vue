@@ -6,6 +6,7 @@ import { readPendingRegistrationRole } from '@/utils/verificationSession'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import GoogleAuthButton from '@/components/auth/GoogleAuthButton.vue'
 import { isApiEnabled } from '@/config/features'
 import { dismissKeyboard, missingFieldsMessage } from '@/utils/form'
 import { AlertCircle } from '@lucide/vue'
@@ -73,6 +74,18 @@ async function handleLogin() {
         Connexion à votre compte. Votre espace enseignant ou étudiant est détecté automatiquement
         si le profil existe déjà sur votre compte.
       </p>
+    </div>
+
+    <GoogleAuthButton />
+
+    <div
+      v-if="isApiEnabled()"
+      class="my-6 flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-ink-faint"
+      aria-hidden="true"
+    >
+      <span class="h-px flex-1 bg-line" />
+      <span>ou</span>
+      <span class="h-px flex-1 bg-line" />
     </div>
 
     <form class="space-y-5" novalidate @submit.prevent="handleLogin">

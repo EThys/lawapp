@@ -971,6 +971,81 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Connexion après retour OAuth Google (JWT dans l’URL de callback).
+   * Hydrate via GET /protected/me puis qualités enseignant/étudiant.
+   */
+  async function loginWithOAuthTokens(
+    accessToken: string,
+    refreshToken?: string,
+  ): Promise<LoginResult> {
+    if (!isApiEnabled()) {
+      return { ok: false, error: 'Connexion Google disponible uniquement avec l’API.' }
+    }
+    if (!accessToken.trim()) {
+      return { ok: false, error: 'Jeton Google manquant.' }
+    }
+    loading.value = true
+    try {
+      const stub: User = {
+        id: '0',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'pending',
+        createdAt: new Date().toISOString(),
+        hasTeacherProfile: false,
+        hasStudentProfile: false,
+        institution: DEMO_DEFAULT_INSTITUTION_LABEL,
+      }
+      // Persister immédiatement : même si /me échoue, la session reste connue.
+      persistApiSession(stub, accessToken.trim(), refreshToken?.trim())
+      await refreshSessionProfile()
+      let resolved = applyProfileSnapshot(apiUser.value ?? stub)
+      try {
+        if (!resolved.email && !resolved.apiUserId) {
+          resolved = await resolveUserQualities(resolved)
+        } else if (!resolved.hasTeacherProfile && !resolved.hasStudentProfile) {
+          resolved = await resolveUserQualities(resolved)
+        } else if (resolved.role === 'pending') {
+          resolved = await resolveUserQualities(resolved)
+        }
+      } catch {
+        /* qualités optionnelles - le JWT suffit pour rester connecté */
+      }
+      resolved = applyProfileSnapshot(resolved)
+      persistApiSession(resolved, accessToken.trim(), refreshToken?.trim())
+      saveProfileSnapshot(resolved)
+      await refreshSessionProfile()
+      if (apiUser.value) resolved = apiUser.value
+
+      const needsProfile = !resolved.hasTeacherProfile && !resolved.hasStudentProfile
+      if (needsProfile) {
+        clearRoleIntent()
+      } else {
+        clearPendingRegistrationRole()
+        if (resolved.role === 'teacher' || resolved.role === 'student') {
+          rememberActiveRole(resolved.role)
+        }
+      }
+      qualitiesReady.value = true
+
+      return {
+        ok: true,
+        role: resolved.role,
+        needsProfile,
+      }
+    } catch (e) {
+      // Ne pas effacer un JWT déjà stocké si seule l’hydratation a échoué.
+      if (!localStorage.getItem(TOKEN_KEY)) {
+        logout()
+      }
+      return { ok: false, error: extractApiError(e) }
+    } finally {
+      loading.value = false
+    }
+  }
+
   function logout() {
     session.value = null
     apiUser.value = null
@@ -1186,6 +1261,7 @@ export const useAuthStore = defineStore('auth', () => {
     registerTeacher,
     registerStudent,
     login,
+    loginWithOAuthTokens,
     logout,
     changePassword,
     resetPasswordAfterOtp,

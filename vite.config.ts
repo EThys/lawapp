@@ -107,6 +107,8 @@ export default defineConfig({
     proxy: {
       '/api': backendProxy(BACKEND_ORIGIN),
       '/auth': backendProxy(BACKEND_ORIGIN, { spaGetBypass: true }),
+      '/oauth2': backendProxy(BACKEND_ORIGIN),
+      '/login/oauth2': backendProxy(BACKEND_ORIGIN),
       '/v1': backendProxy(BACKEND_ORIGIN),
       /** document-controller OpenAPI : `/private/document`, `/protected/document` */
       '/private': backendProxy(BACKEND_ORIGIN),
@@ -118,6 +120,8 @@ export default defineConfig({
     proxy: {
       '/api': backendProxy(BACKEND_ORIGIN),
       '/auth': backendProxy(BACKEND_ORIGIN, { spaGetBypass: true }),
+      '/oauth2': backendProxy(BACKEND_ORIGIN),
+      '/login/oauth2': backendProxy(BACKEND_ORIGIN),
       '/v1': backendProxy(BACKEND_ORIGIN),
       '/private': backendProxy(BACKEND_ORIGIN),
       '/protected': backendProxy(BACKEND_ORIGIN),
