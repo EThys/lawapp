@@ -23,6 +23,8 @@ import {
   Building2,
   UserRound,
   UserPlus,
+  CreditCard,
+  ChevronRight,
 } from '@lucide/vue'
 import { hasInstitutionAccess } from '@/utils/platformAccess'
 
@@ -236,6 +238,23 @@ async function handleDeleteAccount() {
 
       <SettingsGroup
         v-if="apiMode"
+        title="Abonnement"
+        description="Statut de votre offre et historique des paiements."
+      >
+        <RouterLink to="/account/abonnement" class="account-sub-link">
+          <span class="account-sub-link__icon" aria-hidden="true">
+            <CreditCard class="w-4 h-4" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="account-sub-link__title">Gérer mon abonnement</span>
+            <span class="account-sub-link__desc">Offres actives, paiements, renouvellement</span>
+          </span>
+          <ChevronRight class="w-4 h-4 text-ink-faint shrink-0" aria-hidden="true" />
+        </RouterLink>
+      </SettingsGroup>
+
+      <SettingsGroup
+        v-if="apiMode"
         title="Mot de passe"
         description="Choisissez un mot de passe sécurisé pour votre compte."
       >
@@ -292,6 +311,46 @@ async function handleDeleteAccount() {
 </template>
 
 <style scoped>
+.account-sub-link {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 0.15rem;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 0.45rem;
+  transition: background 0.15s ease;
+}
+
+.account-sub-link:hover {
+  background: color-mix(in srgb, var(--color-brand) 4%, transparent);
+}
+
+.account-sub-link__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--color-brand) 10%, white);
+  color: var(--color-brand-dark);
+}
+
+.account-sub-link__title {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--color-ink);
+}
+
+.account-sub-link__desc {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+}
+
 .account-spaces__head {
   display: flex;
   flex-direction: column;

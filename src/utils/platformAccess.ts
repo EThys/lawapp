@@ -6,7 +6,7 @@ import {
   institutionRoleCanValidateTeachers,
 } from '@/types/platformRoles'
 
-/** Super admin plateforme (aujourd’hui : compte certifié — backend : claim `platformRole`). */
+/** Super admin plateforme (aujourd’hui : compte certifié - backend : claim `platformRole`). */
 export function resolvePlatformRole(user: User | null | undefined): PlatformRole {
   if (!user) return 'none'
   if (user.platformRole === 'super_admin') return 'super_admin'
@@ -64,4 +64,14 @@ export function canManageInstitutionReferentials(user: User | null | undefined, 
   return getInstitutionMemberships(user).some(
     (m) => m.etablissementId === etabId && institutionRoleCanManageReferentials(m.role),
   )
+}
+
+/** Accès au portail super admin `/admin`. */
+export function canAccessPlatformAdmin(user: User | null | undefined): boolean {
+  return isSuperAdmin(user)
+}
+
+/** Accès au portail établissement `/institution`. */
+export function canAccessInstitutionPortal(user: User | null | undefined): boolean {
+  return getInstitutionMemberships(user).length > 0
 }

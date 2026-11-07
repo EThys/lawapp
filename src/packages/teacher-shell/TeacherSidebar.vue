@@ -4,7 +4,13 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { buildTeacherMenuItems, type TeacherMenuItem } from './nav'
 import { buildAdminMenuItems, type AdminMenuItem } from '@/packages/admin-shell/nav'
+import {
+  buildInstitutionMenuItems,
+  type InstitutionMenuItem,
+} from '@/packages/institution-shell/nav'
 import { getInitials } from '@/utils/auth'
+import { INSTITUTION_ROLE_LABELS } from '@/types/platformRoles'
+import { getPrimaryInstitutionMembership } from '@/utils/platformAccess'
 import {
   ClipboardList,
   ChevronDown,
@@ -18,7 +24,7 @@ const props = withDefaults(
   defineProps<{
     collapsed: boolean
     mobileOpen?: boolean
-    variant?: 'teacher' | 'admin'
+    variant?: 'teacher' | 'admin' | 'institution'
   }>(),
   { variant: 'teacher' },
 )
@@ -35,14 +41,39 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const isAdmin = computed(() => props.variant === 'admin')
-const menuItems = computed(() =>
-  isAdmin.value ? buildAdminMenuItems() : buildTeacherMenuItems(),
-)
+const isInstitution = computed(() => props.variant === 'institution')
+type ShellMenuItem = TeacherMenuItem | AdminMenuItem | InstitutionMenuItem
+const menuItems = computed((): ShellMenuItem[] => {
+  if (isAdmin.value) return buildAdminMenuItems(auth.currentUser)
+  if (isInstitution.value) return buildInstitutionMenuItems(auth.currentUser)
+  return buildTeacherMenuItems()
+})
 const openGroups = ref<Record<string, boolean>>({ 'evaluations-group': true })
+
+const homePath = computed(() => {
+  if (isAdmin.value) return '/admin'
+  if (isInstitution.value) return '/institution'
+  return '/teacher'
+})
+
+const brandSub = computed(() => {
+  if (isAdmin.value) return 'Super admin'
+  if (isInstitution.value) return 'Établissement'
+  return 'Enseignant'
+})
+
+const areaLabel = computed(() => {
+  if (isAdmin.value) return 'Administration plateforme'
+  if (isInstitution.value) {
+    const m = getPrimaryInstitutionMembership(auth.currentUser)
+    return m ? INSTITUTION_ROLE_LABELS[m.role] : 'Espace établissement'
+  }
+  return 'Espace pédagogique'
+})
 
 const displayName = computed(() => {
   const u = auth.currentUser
-  if (!u) return isAdmin.value ? 'Admin' : 'Enseignant'
+  if (!u) return brandSub.value
   return `${u.firstName} ${u.lastName}`.trim()
 })
 
@@ -74,21 +105,21 @@ function isChildActive(to: string) {
   return false
 }
 
-function isGroupActive(item: TeacherMenuItem | AdminMenuItem) {
+function isGroupActive(item: ShellMenuItem) {
   return (item.children ?? []).some((child) => isChildActive(child.to))
 }
 
-function isGroupOpen(item: TeacherMenuItem | AdminMenuItem) {
+function isGroupOpen(item: ShellMenuItem) {
   if (openGroups.value[item.id] != null) return openGroups.value[item.id]
   return isGroupActive(item)
 }
 
-function toggleGroup(item: TeacherMenuItem | AdminMenuItem) {
+function toggleGroup(item: ShellMenuItem) {
   openGroups.value[item.id] = !isGroupOpen(item)
 }
 
 /** Clic simple sur le parent : ouvre le groupe et va à la 1re page enfant. */
-function openGroupAndGo(item: TeacherMenuItem | AdminMenuItem) {
+function openGroupAndGo(item: ShellMenuItem) {
   openGroups.value[item.id] = true
   const first = item.children?.[0]
   if (first?.to) {
@@ -122,13 +153,19 @@ function logout() {
       'shell-sidebar--drawer': mobileOpen,
       'shell-sidebar--collapsed': sidebarCollapsed,
     }"
-    :aria-label="isAdmin ? 'Navigation admin' : 'Navigation enseignant'"
+    :aria-label="
+      isAdmin
+        ? 'Navigation super admin'
+        : isInstitution
+          ? 'Navigation établissement'
+          : 'Navigation enseignant'
+    "
     :role="mobileOpen ? 'dialog' : undefined"
     :aria-modal="mobileOpen ? true : undefined"
   >
     <div class="shell-sidebar__head">
       <RouterLink
-        :to="isAdmin ? '/admin' : '/teacher'"
+        :to="homePath"
         class="shell-sidebar__brand"
         @click="emit('closeMobile')"
       >
@@ -137,7 +174,7 @@ function logout() {
         </span>
         <span class="shell-sidebar__brand-text">
           <span class="shell-sidebar__brand-title">LawApp50</span>
-          <span class="shell-sidebar__brand-sub">{{ isAdmin ? 'Admin' : 'Enseignant' }}</span>
+          <span class="shell-sidebar__brand-sub">{{ brandSub }}</span>
         </span>
       </RouterLink>
 
@@ -235,7 +272,7 @@ function logout() {
           <p class="shell-sidebar__user-name truncate">{{ displayName }}</p>
           <p class="shell-sidebar__user-meta">
             <ClipboardList class="w-3.5 h-3.5" />
-            {{ isAdmin ? 'Administration' : 'Espace pédagogique' }}
+            {{ areaLabel }}
           </p>
         </div>
       </div>

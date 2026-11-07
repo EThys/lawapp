@@ -7,6 +7,7 @@ import StudentFlowHeader from '@/components/layout/StudentFlowHeader.vue'
 import TeacherShell from '@/components/layout/TeacherShell.vue'
 import StudentShell from '@/components/layout/StudentShell.vue'
 import AdminShell from '@/components/layout/AdminShell.vue'
+import InstitutionShell from '@/components/layout/InstitutionShell.vue'
 import AppRouteProgress from '@/components/loading/AppRouteProgress.vue'
 import AppPageSkeleton from '@/components/loading/AppPageSkeleton.vue'
 import { computed, onMounted, watch } from 'vue'
@@ -15,10 +16,13 @@ import { getRouteSkeletonVariant } from '@/utils/routeSkeleton'
 import { isApiEnabled } from '@/config/features'
 import { useAuthStore } from '@/stores/auth'
 import { useEvaluationStore } from '@/stores/evaluations'
+import { useGoogleOAuthReturn } from '@/composables/useGoogleOAuthReturn'
+import { hasInstitutionAccess } from '@/utils/platformAccess'
 
 const route = useRoute()
 const auth = useAuthStore()
 const evalStore = useEvaluationStore()
+const { completeGoogleOAuthIfPending } = useGoogleOAuthReturn()
 
 const hideLayout = computed(() => route.meta.hideLayout === true)
 const isAdminArea = computed(
@@ -26,9 +30,16 @@ const isAdminArea = computed(
     auth.isCertified &&
     (route.path === '/admin' || route.path.startsWith('/admin/')),
 )
+const isInstitutionArea = computed(
+  () =>
+    !isAdminArea.value &&
+    hasInstitutionAccess(auth.currentUser) &&
+    (route.path === '/institution' || route.path.startsWith('/institution/')),
+)
 const isTeacherArea = computed(
   () =>
     !isAdminArea.value &&
+    !isInstitutionArea.value &&
     auth.isTeacher &&
     (route.path === '/teacher' ||
       route.path.startsWith('/teacher/') ||
@@ -41,6 +52,7 @@ const isStudentArea = computed(
     auth.isStudent &&
     !isTeacherArea.value &&
     !isAdminArea.value &&
+    !isInstitutionArea.value &&
     (route.path === '/student' ||
       route.path.startsWith('/student/') ||
       route.path === '/account' ||
@@ -57,7 +69,8 @@ const showPublicChrome = computed(
     !hideLayout.value &&
     !isTeacherArea.value &&
     !isStudentArea.value &&
-    !isAdminArea.value,
+    !isAdminArea.value &&
+    !isInstitutionArea.value,
 )
 
 async function syncApiData() {
@@ -67,14 +80,17 @@ async function syncApiData() {
     await evalStore.syncFromApi()
     await evalStore.syncAllTeacherSubmissions()
   } else if (workspace === 'student') {
-    // Catalogue « à répondre » uniquement — le passage se charge au démarrage de l’examen.
+    // Catalogue « à répondre » uniquement - le passage se charge au démarrage de l’examen.
     await evalStore.syncStudentCatalog()
     await evalStore.refreshMySubmissionsForStudent()
   }
 }
 
 onMounted(() => {
-  void syncApiData()
+  // Retour Google : token dans les en-têtes puis redirection backend → accueil
+  void completeGoogleOAuthIfPending().finally(() => {
+    void syncApiData()
+  })
 })
 
 watch(
@@ -120,6 +136,19 @@ watch(
         </RouterView>
       </main>
     </AdminShell>
+
+    <InstitutionShell v-else-if="isInstitutionArea" class="flex-1 w-full min-w-0">
+      <main class="app-shell-page">
+        <RouterView v-slot="{ Component, route: r }">
+          <Suspense v-if="Component" :key="r.fullPath">
+            <component :is="Component" />
+            <template #fallback>
+              <AppPageSkeleton :variant="getRouteSkeletonVariant(r)" />
+            </template>
+          </Suspense>
+        </RouterView>
+      </main>
+    </InstitutionShell>
 
     <TeacherShell v-else-if="isTeacherArea" class="flex-1 w-full min-w-0">
       <main class="app-shell-page">

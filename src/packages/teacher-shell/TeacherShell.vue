@@ -3,18 +3,23 @@ import TeacherSidebar from './TeacherSidebar.vue'
 import TeacherNavbar from './TeacherNavbar.vue'
 import { useTeacherShell } from './useTeacherShell'
 import { ADMIN_SIDEBAR_STORAGE_KEY } from '@/packages/admin-shell/nav'
+import { INSTITUTION_SIDEBAR_STORAGE_KEY } from '@/packages/institution-shell/nav'
 import { TEACHER_SIDEBAR_STORAGE_KEY } from './nav'
 
 const props = withDefaults(
   defineProps<{
-    variant?: 'teacher' | 'admin'
+    variant?: 'teacher' | 'admin' | 'institution'
   }>(),
   { variant: 'teacher' },
 )
 
-const { collapsed, mobileOpen, closeMobile, toggleMobile } = useTeacherShell(
-  props.variant === 'admin' ? ADMIN_SIDEBAR_STORAGE_KEY : TEACHER_SIDEBAR_STORAGE_KEY,
-)
+function storageKeyForVariant() {
+  if (props.variant === 'admin') return ADMIN_SIDEBAR_STORAGE_KEY
+  if (props.variant === 'institution') return INSTITUTION_SIDEBAR_STORAGE_KEY
+  return TEACHER_SIDEBAR_STORAGE_KEY
+}
+
+const { collapsed, mobileOpen, closeMobile, toggleMobile } = useTeacherShell(storageKeyForVariant())
 </script>
 
 <template>

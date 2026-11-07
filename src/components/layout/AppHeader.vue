@@ -14,6 +14,8 @@ import {
   Plus,
   Shield,
   UserRound,
+  CreditCard,
+  Building2,
 } from '@lucide/vue'
 import gsap from 'gsap'
 import AppLogo from '@/components/brand/AppLogo.vue'
@@ -21,6 +23,7 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { getInitials } from '@/utils/auth'
 import { ROLE_LABELS } from '@/types/auth'
+import { hasInstitutionAccess } from '@/utils/platformAccess'
 
 const router = useRouter()
 const route = useRoute()
@@ -55,6 +58,13 @@ const quickLinks = computed(() => {
 
   if (auth.isCertified) {
     items.push({ to: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin') })
+  }
+  if (hasInstitutionAccess(auth.currentUser)) {
+    items.push({
+      to: '/institution',
+      label: 'Établissement',
+      match: (p) => p.startsWith('/institution'),
+    })
   }
   if (auth.isAuthenticated) {
     items.push({
@@ -97,6 +107,9 @@ const menuGroups = computed(() => {
   if (auth.isCertified) {
     account.push({ to: '/admin', label: 'Admin', icon: Shield })
   }
+  if (hasInstitutionAccess(auth.currentUser)) {
+    account.push({ to: '/institution', label: 'Établissement', icon: Building2 })
+  }
   if (auth.isAuthenticated) {
     account.push({
       to: dashboardLink.value,
@@ -111,6 +124,7 @@ const menuGroups = computed(() => {
       account.push({ to: '/teacher/history', label: 'Suivi & historique', icon: History })
       account.push({ to: '/teacher/create', label: 'Nouvelle évaluation', icon: Plus })
     }
+    account.push({ to: '/account/abonnement', label: 'Abonnement', icon: CreditCard })
     account.push({ to: '/account', label: 'Mon compte', icon: UserRound })
   } else {
     account.push({ to: '/login', label: 'Connexion', icon: LogIn })

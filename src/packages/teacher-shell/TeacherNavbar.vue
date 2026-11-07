@@ -9,6 +9,7 @@ import { getInitials } from '@/utils/auth'
 import { ROLE_LABELS } from '@/types/auth'
 import { teacherPageTitle } from './nav'
 import { adminPageTitle } from '@/packages/admin-shell/nav'
+import { institutionPageTitle } from '@/packages/institution-shell/nav'
 import RoleWorkspaceSwitcher from '@/components/account/RoleWorkspaceSwitcher.vue'
 import {
   Menu,
@@ -24,7 +25,7 @@ import {
 const props = withDefaults(
   defineProps<{
     mobileMenuOpen?: boolean
-    variant?: 'teacher' | 'admin'
+    variant?: 'teacher' | 'admin' | 'institution'
   }>(),
   { variant: 'teacher' },
 )
@@ -43,12 +44,24 @@ const menuOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
 
 const isAdmin = computed(() => props.variant === 'admin')
-const pageTitle = computed(() =>
-  isAdmin.value ? adminPageTitle(route.path) : teacherPageTitle(route.path),
-)
+const isInstitution = computed(() => props.variant === 'institution')
+const pageTitle = computed(() => {
+  if (isAdmin.value) return adminPageTitle(route.path)
+  if (isInstitution.value) return institutionPageTitle(route.path)
+  return teacherPageTitle(route.path)
+})
+const homePath = computed(() => {
+  if (isAdmin.value) return '/admin'
+  if (isInstitution.value) return '/institution'
+  return '/teacher'
+})
 const fullName = computed(() => {
   const u = auth.currentUser
-  if (!u) return isAdmin.value ? 'Admin' : 'Enseignant'
+  if (!u) {
+    if (isAdmin.value) return 'Super admin'
+    if (isInstitution.value) return 'Manager'
+    return 'Enseignant'
+  }
   return `${u.firstName} ${u.lastName}`.trim()
 })
 const initials = computed(() => {
@@ -117,7 +130,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
       </button>
 
       <RouterLink
-        :to="isAdmin ? '/admin' : '/teacher'"
+        :to="homePath"
         class="shell-navbar__logo-link"
         aria-label="LawApp50"
       >
