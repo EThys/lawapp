@@ -98,7 +98,7 @@ export const useTeacherStore = defineStore('teachers', () => {
     try {
       const body: TeacherRequest = {
         departement: payload?.departement?.trim() || DEMO_DEFAULT_INSTITUTION_LABEL,
-        gender: payload?.gender?.trim() || 'N/A',
+        gender: payload?.gender?.trim() || undefined,
         justificatif: payload?.justificatif?.trim() || undefined,
         typeTeacherId: payload?.typeTeacherId,
         etablissement: payload?.etablissement,

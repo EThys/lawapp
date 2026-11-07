@@ -5,9 +5,11 @@ import { useAuthStore } from '@/stores/auth'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import GoogleAuthButton from '@/components/auth/GoogleAuthButton.vue'
+import { isApiEnabled } from '@/config/features'
 import AppPhoneInput from '@/components/ui/AppPhoneInput.vue'
 import AppCombobox from '@/components/ui/AppCombobox.vue'
-import AppChoicePills from '@/components/ui/AppChoicePills.vue'
+import AppSelect from '@/components/ui/AppSelect.vue'
 import { GENDER_OPTIONS } from '@/constants/genderOptions'
 import AppStepper from '@/components/ui/AppStepper.vue'
 import { CITIES_CONGO, DEFAULT_CITY } from '@/data/cities'
@@ -181,6 +183,18 @@ async function handleRegister() {
       </p>
     </div>
 
+    <template v-if="step === 0 && isApiEnabled()">
+      <GoogleAuthButton label="S'inscrire avec Google" />
+      <div
+        class="my-6 flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-ink-faint"
+        aria-hidden="true"
+      >
+        <span class="h-px flex-1 bg-line" />
+        <span>ou</span>
+        <span class="h-px flex-1 bg-line" />
+      </div>
+    </template>
+
     <AppStepper :steps="steps" :current="step" />
 
     <Transition name="step" mode="out-in">
@@ -196,15 +210,13 @@ async function handleRegister() {
           required
           default-country="CD"
         />
-        <div class="space-y-1.5">
-          <span class="block text-xs font-medium text-ink-muted uppercase tracking-wide">Genre</span>
-          <AppChoicePills
-            v-model="gender"
-            :options="[...GENDER_OPTIONS]"
-            :columns="3"
-          />
-          <p class="text-xs text-ink-faint m-0">Facultatif — repris lors de la création de votre profil.</p>
-        </div>
+        <AppSelect
+          v-model="gender"
+          label="Genre"
+          placeholder="Choisir…"
+          :options="[...GENDER_OPTIONS]"
+          hint="Facultatif - repris lors de la création de votre profil."
+        />
         <AppCombobox
           v-model="city"
           label="Ville"

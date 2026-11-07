@@ -33,15 +33,43 @@ export async function listAffiliationRequests(
   return unwrapList<AffiliationQueueItem>(data).filter((item) => item && typeof item.id === 'number')
 }
 
+function asQueueItems(raw: unknown, forcedType?: AffiliationRequestKind): AffiliationQueueItem[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null
+      const row = item as AffiliationQueueItem
+      if (typeof row.id !== 'number') return null
+      return {
+        ...row,
+        type: row.type ?? forcedType,
+      }
+    })
+    .filter((x): x is AffiliationQueueItem => x != null)
+}
+
 function parseQueuePayload(data: unknown): AffiliationQueueItem[] {
-  if (Array.isArray(data)) return data as AffiliationQueueItem[]
+  if (Array.isArray(data)) return asQueueItems(data)
   const obj = unwrapObject<Record<string, unknown>>(data)
   if (!obj) return []
-  for (const key of ['teachers', 'students', 'evaluations', 'items', 'requests', 'session', 'data']) {
+
+  const merged: AffiliationQueueItem[] = []
+  merged.push(...asQueueItems(obj.teachers, 'teacher'))
+  merged.push(...asQueueItems(obj.students, 'student'))
+  merged.push(...asQueueItems(obj.evaluations, 'evaluation'))
+  merged.push(...asQueueItems(obj.items))
+  merged.push(...asQueueItems(obj.requests))
+  if (merged.length) return merged
+
+  for (const key of ['session', 'data', 'content']) {
     const nested = obj[key]
-    if (Array.isArray(nested)) return nested as AffiliationQueueItem[]
+    if (Array.isArray(nested)) return asQueueItems(nested)
+    if (nested && typeof nested === 'object') {
+      const deep = parseQueuePayload(nested)
+      if (deep.length) return deep
+    }
   }
-  return unwrapList<AffiliationQueueItem>(data)
+  return unwrapList<AffiliationQueueItem>(data).filter((item) => item && typeof item.id === 'number')
 }
 
 /** Variante tolérante si le backend renvoie des tableaux groupés. */
