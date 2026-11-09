@@ -3,7 +3,7 @@ import type { HttpError } from '@/api/http'
 
 export type SessionWorkspaceRole = 'teacher' | 'student'
 
-/** GET /api/v1/protected/me — profil session (user, teacher, student, affiliations). */
+/** GET /api/v1/protected/me - profil session (user, teacher, student, affiliations). */
 export async function fetchSessionMe(): Promise<unknown> {
   return apiGet<unknown>('protected/me')
 }

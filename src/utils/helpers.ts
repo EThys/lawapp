@@ -37,7 +37,7 @@ export function formatDuration(seconds: number): string {
 /** Affiche les minutes en heures dès que la durée dépasse 60 min (5400 min → 90 h). */
 export function formatMinutes(minutes: number | string | null | undefined): string {
   const n = Math.round(Number(minutes))
-  if (!Number.isFinite(n) || n <= 0) return '—'
+  if (!Number.isFinite(n) || n <= 0) return '-'
   if (n < 60) return `${n} min`
   const hours = Math.floor(n / 60)
   const rest = n % 60
@@ -205,7 +205,7 @@ export function toDateInputValue(iso: string | null): string {
   return iso.slice(0, 10)
 }
 
-/** Convertit input date en ISO (début ou fin de journée) — garde aussi la date calendrier. */
+/** Convertit input date en ISO (début ou fin de journée) - garde aussi la date calendrier. */
 export function fromDateInputValue(value: string, endOfDay = false): string | null {
   if (!value.trim()) return null
   // Garder YYYY-MM-DD pour le métier ; ne pas passer par toISOString (décalage UTC).

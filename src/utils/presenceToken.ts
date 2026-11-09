@@ -1,6 +1,6 @@
 import { generateCode } from '@/utils/helpers'
 
-/** Token mock local — remplacé par JWT signé côté API. */
+/** Token mock local - remplacé par JWT signé côté API. */
 export function buildPresenceToken(
   sessionId: string,
   slotIndex: number,

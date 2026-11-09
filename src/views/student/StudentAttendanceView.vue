@@ -205,7 +205,7 @@ function clearDateFilter() {
           />
         </svg>
         <div class="sa-rate__value">
-          <p class="sa-rate__number">{{ attendanceRate == null ? '—' : `${attendanceRate}` }}</p>
+          <p class="sa-rate__number">{{ attendanceRate == null ? '-' : `${attendanceRate}` }}</p>
           <p class="sa-rate__unit">{{ attendanceRate == null ? 'n/a' : '%' }}</p>
         </div>
         <p class="sa-rate__caption">Taux de présence</p>

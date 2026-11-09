@@ -82,7 +82,7 @@ function normalizeRegistrationRoles(parsed: PendingRegistrationRole): UserRole[]
   return []
 }
 
-/** Qualité(s) choisie(s) à l'inscription — jusqu'à création des profils métier. */
+/** Qualité(s) choisie(s) à l'inscription - jusqu'à création des profils métier. */
 export function persistRegistrationRoles(
   email: string,
   roles: UserRole[],

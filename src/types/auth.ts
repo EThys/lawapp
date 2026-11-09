@@ -3,7 +3,7 @@ import type { InstitutionMembership, PlatformRole } from '@/types/platformRoles'
 /** Qualité métier (après profil). */
 export type UserRole = 'teacher' | 'student'
 
-/** Demande d’affiliation à un établissement (vérification ultérieure — non bloquant). */
+/** Demande d’affiliation à un établissement (vérification ultérieure - non bloquant). */
 export type InstitutionAffiliationStatus = 'pending' | 'verified'
 
 export interface InstitutionAffiliation {
@@ -13,7 +13,7 @@ export interface InstitutionAffiliation {
   requestedAt: string
 }
 
-/** Parcours académique étudiant (UCC · Droit · L2…) — validation séparée, non bloquante. */
+/** Parcours académique étudiant (UCC · Droit · L2…) - validation séparée, non bloquante. */
 export interface StudentAcademicAffiliation {
   institutionKey: string
   institutionLabel: string
@@ -69,7 +69,7 @@ export interface AuthSession {
   expiresAt: string
 }
 
-/** Inscription compte principal (sans rôle métier — profil ensuite). */
+/** Inscription compte principal (sans rôle métier - profil ensuite). */
 export interface RegisterAccountPayload {
   email: string
   password: string

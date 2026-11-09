@@ -69,7 +69,7 @@ const pageError = ref('')
 
 const addQuery = ref('')
 const selectedUserId = ref<string | null>(null)
-/** Salle cible pour l’ajout (API) — choisie explicitement. */
+/** Salle cible pour l’ajout (API) - choisie explicitement. */
 const targetClassroomId = ref('')
 const addError = ref('')
 const addSuccess = ref('')
@@ -229,14 +229,14 @@ const enrolledTableRows = computed(() =>
     const salle =
       'salle' in student && typeof student.salle === 'string'
         ? student.salle
-        : course.value?.name ?? '—'
+        : course.value?.name ?? '-'
     const usernameRaw = student.studentId ?? ''
     return {
       id: student.id,
       name: `${student.lastName} ${student.firstName}`.trim(),
       salle,
-      username: usernameRaw.startsWith('@') ? usernameRaw : usernameRaw ? `@${usernameRaw}` : '—',
-      email: student.email || '—',
+      username: usernameRaw.startsWith('@') ? usernameRaw : usernameRaw ? `@${usernameRaw}` : '-',
+      email: student.email || '-',
       presence: present ? 'Présent' : 'Absent',
       present,
       markedAt: markedAt ? formatDate(markedAt) : null,
@@ -600,7 +600,7 @@ function removeStudent(studentUserId: string) {
       v-if="!isApiCourse"
       class="mb-8"
       title="Présence WiFi (legacy)"
-      subtitle="Ancien mode réseau local — remplacé par le QR quand l’API sera branchée"
+      subtitle="Ancien mode réseau local - remplacé par le QR quand l’API sera branchée"
     >
       <PresenceSessionPanel :course-id="courseId" :member-count="enrolledStudents.length" />
     </AppCard>

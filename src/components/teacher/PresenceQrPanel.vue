@@ -76,7 +76,7 @@ function goLive() {
   <div class="space-y-4">
     <p class="text-sm text-ink-muted">
       QR rotatif (~15 s), relais étudiants (CP) sans projecteur, check-in mobile ou web.
-      <span class="text-ink-faint"> (Mode local — API à venir.)</span>
+      <span class="text-ink-faint"> (Mode local - API à venir.)</span>
     </p>
 
     <div v-if="openSession" class="flex flex-wrap items-center gap-3 p-4 border border-accent/30 bg-accent-light/30">

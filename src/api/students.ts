@@ -13,7 +13,7 @@ export type ListStudentsFilters = {
   etablissementId?: number
 }
 
-/** GET /api/v1/protected/students — liste enrichie (profil + user + promo + établissement). */
+/** GET /api/v1/protected/students - liste enrichie (profil + user + promo + établissement). */
 export async function listStudents(
   filters: ListStudentsFilters = {},
 ): Promise<StudentDetailDto[]> {

@@ -44,7 +44,7 @@ const durationMinutes = computed(() =>
 )
 
 const durationLabel = computed(() =>
-  durationMinutes.value != null ? formatMinutes(durationMinutes.value) : '—',
+  durationMinutes.value != null ? formatMinutes(durationMinutes.value) : '-',
 )
 
 const questionBreakdown = computed(() => {

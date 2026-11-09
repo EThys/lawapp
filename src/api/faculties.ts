@@ -6,7 +6,7 @@ function normalizeFaculty(item: FacultyRecord): FacultyRecord {
   return active === undefined ? item : { ...item, active }
 }
 
-/** GET /api/v1/public/faculties — facultés (optionnellement filtrées par établissement). */
+/** GET /api/v1/public/faculties - facultés (optionnellement filtrées par établissement). */
 export async function listFaculties(etablissementId?: number): Promise<FacultyRecord[]> {
   const params = new URLSearchParams()
   if (etablissementId != null) params.set('etablissementId', String(etablissementId))

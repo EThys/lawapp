@@ -306,7 +306,7 @@ async function ensureCohortRoom(): Promise<boolean> {
     })
     courseId.value = cls.id
   }
-  appToast.success(`Salle « ${name} » prête — partagez le lien depuis Mes salles.`)
+  appToast.success(`Salle « ${name} » prête - partagez le lien depuis Mes salles.`)
   return true
 }
 
@@ -914,7 +914,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           </div>
         </label>
 
-        <!-- Salle universitaire (optionnel — publication « Libre » uniquement) -->
+        <!-- Salle universitaire (optionnel - publication « Libre » uniquement) -->
         <div v-if="publicationScope === 'open'" class="p-4 border border-line bg-paper-warm space-y-4">
           <label class="flex items-start gap-3 cursor-pointer">
             <input v-model="useClassroom" type="checkbox" class="mt-0.5 w-4 h-4 text-accent" />
@@ -1123,7 +1123,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
       <AppCard title="Publication">
         <p class="text-sm text-ink-muted mb-4">
           Chaque évaluation a un <strong class="font-medium text-ink">code unique</strong>, valable
-          jusqu’à la fin du délai. Partagez le code ou le lien — c’est le plus simple.
+          jusqu’à la fin du délai. Partagez le code ou le lien - c’est le plus simple.
         </p>
         <p class="text-xs text-ink-muted mb-3">Type de publication</p>
         <AppChoicePills v-model="publicationScope" :options="publicationScopeOptions" />
@@ -1132,7 +1132,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           class="mt-4 p-4 border border-line bg-paper-warm space-y-4"
         >
           <p class="text-sm text-ink-muted">
-            <strong class="font-medium text-ink">Examens d’établissement</strong> — vous
+            <strong class="font-medium text-ink">Examens d’établissement</strong> - vous
             <strong class="font-medium text-ink">sélectionnez</strong> université, faculté et promotion.
             Ces listes sont gérées par l’<strong>administration</strong> (pas de création ici).
           </p>
@@ -1151,7 +1151,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             required
           />
           <div>
-            <p class="text-xs text-ink-muted mb-2">Promotion(s) — référentiel admin</p>
+            <p class="text-xs text-ink-muted mb-2">Promotion(s) - référentiel admin</p>
             <div class="flex flex-wrap gap-2">
               <button
                 v-for="p in promotionCatalogLabels"
@@ -1180,7 +1180,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           class="mt-4 p-4 border border-accent/25 bg-accent-light/15 space-y-4"
         >
           <p class="text-sm text-ink-muted">
-            <strong class="font-medium text-ink">Formation / indépendant</strong> — hors catalogue public.
+            <strong class="font-medium text-ink">Formation / indépendant</strong> - hors catalogue public.
             Créez la salle <strong class="font-medium text-ink">en même temps</strong> que l’évaluation, puis
             partagez le lien d’invitation (Mes salles).
           </p>
@@ -1189,7 +1189,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             <AppInput
               v-model="cohortNewName"
               label="Nom de la salle / cohorte"
-              placeholder="Atelier droit social — mars 2026"
+              placeholder="Atelier droit social - mars 2026"
               required
             />
             <AppTextarea
@@ -1207,7 +1207,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
               placeholder="Choisir…"
             />
             <p v-if="!classroomOptions.length" class="text-xs text-ink-muted">
-              Aucune salle « Formation » — utilisez « Créer la salle » ci-dessus.
+              Aucune salle « Formation » - utilisez « Créer la salle » ci-dessus.
             </p>
           </template>
         </div>
@@ -1217,7 +1217,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             v-model="audienceMode"
             label="Affichage auto pour les étudiants (optionnel)"
             :options="audienceModeOptions"
-            hint="Sinon, ils rejoignent avec le code — aucune config obligatoire."
+            hint="Sinon, ils rejoignent avec le code - aucune config obligatoire."
           />
 
           <div v-if="audienceMode === 'faculty' || audienceMode === 'promotions'" class="mt-3 space-y-3">
@@ -1336,7 +1336,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             v-model="maxAttempts"
             label="Tentatives max."
             type="number"
-            :hint="isApiEnabled() ? 'Non prévu par l’API — local uniquement' : 'Local uniquement'"
+            :hint="isApiEnabled() ? 'Non prévu par l’API - local uniquement' : 'Local uniquement'"
           />
           <AppInput v-model="maxViolations" label="Violations max." type="number" />
         </div>

@@ -250,7 +250,7 @@ export function audienceModeLabel(mode: EvaluationAudienceMode | undefined): str
 
 export function describeEvaluationAudience(evaluation: Evaluation): string {
   const mode = evaluation.audienceMode ?? 'open'
-  if (mode === 'open') return 'Ouverte — code unique ou lien partagé.'
+  if (mode === 'open') return 'Ouverte - code unique ou lien partagé.'
   if (mode === 'faculty') {
     return `${evaluation.audienceInstitutionLabel ?? 'Établissement'} · ${evaluation.audienceFaculty ?? 'Faculté'}`
   }

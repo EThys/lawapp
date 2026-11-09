@@ -22,7 +22,7 @@ export function incompleteResponseMessage(context?: string): string {
   return `${base} Actualisez la page pour vérifier.`
 }
 
-/** Échec réseau / API injoignable — ton calme pour l’utilisateur final. */
+/** Échec réseau / API injoignable - ton calme pour l’utilisateur final. */
 export function networkUnreachableMessage(): string {
   if (typeof location !== 'undefined' && /^www\./i.test(location.hostname)) {
     return 'Ouvrez plutôt https://lawapp50.com (sans www), puis réessayez.'

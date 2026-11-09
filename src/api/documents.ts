@@ -57,25 +57,25 @@ function unwrapDocument(data: unknown): DocumentEntity | null {
   return unwrapDocuments(data)[0] ?? null
 }
 
-/** GET /api/v1/protected/document — liste des documents. */
+/** GET /api/v1/protected/document - liste des documents. */
 export async function listDocuments(): Promise<DocumentEntity[]> {
   const data = await apiGet<unknown>('protected/document')
   return unwrapDocuments(data)
 }
 
-/** GET /api/v1/private/document/{id} — détail. */
+/** GET /api/v1/private/document/{id} - détail. */
 export async function getDocumentById(id: number): Promise<DocumentEntity | null> {
   const data = await apiGet<unknown>(`private/document/${id}`)
   return unwrapDocument(data)
 }
 
-/** POST /api/v1/private/document — création. */
+/** POST /api/v1/private/document - création. */
 export async function createDocument(payload: DocumentRequest): Promise<DocumentEntity | null> {
   const data = await apiPost<unknown>('private/document', payload)
   return unwrapDocument(data)
 }
 
-/** GET /api/v1/protected/type-document — types. */
+/** GET /api/v1/protected/type-document - types. */
 export async function listTypeDocuments(): Promise<TypeDocumentEntity[]> {
   const data = await apiGet<unknown>('protected/type-document')
   return unwrapList<TypeDocumentEntity>(data).filter((t) => t && typeof t.id === 'number')

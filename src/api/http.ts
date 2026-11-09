@@ -37,7 +37,7 @@ export type LawAppHttpLogEntry = {
 
 declare global {
   interface Window {
-    /** Dernières requêtes fetch LawApp (dev) — tapez `lawappNetwork()` dans la console. */
+    /** Dernières requêtes fetch LawApp (dev) - tapez `lawappNetwork()` dans la console. */
     __lawappHttpLog?: LawAppHttpLogEntry[]
     lawappNetwork?: () => LawAppHttpLogEntry[]
   }
@@ -202,7 +202,13 @@ export function extractApiError(e: unknown): string {
   }
   if (/invalid credentials/i.test(raw)) return 'Identifiant ou mot de passe incorrect.'
   if (/invalid or missing jwt/i.test(raw)) return 'Session expirée. Reconnectez-vous.'
-  if (/numero n.?est pas valide/i.test(raw)) return 'Numéro de téléphone invalide (9 chiffres, ex. 812345678).'
+  if (
+    /numero n.?est pas valide/i.test(raw) ||
+    /taille du num[eé]ro/i.test(raw) ||
+    /phone.*(length|size|taille)/i.test(raw)
+  ) {
+    return 'Numéro de téléphone invalide pour Mobile Money (format attendu : 243 + 9 chiffres).'
+  }
   if (/bad request/i.test(raw)) {
     return 'Publication refusée (400). Vérifiez dates, questions et bonne réponse QCM, puis réessayez.'
   }

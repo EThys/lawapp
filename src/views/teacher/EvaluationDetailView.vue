@@ -371,9 +371,9 @@ const totalPoints = computed(() =>
 )
 
 const chronoDurationLabel = computed(() => {
-  if (!evaluation.value) return '—'
+  if (!evaluation.value) return '-'
   const mins = resolveEvaluationDurationMinutes(evaluation.value)
-  return mins != null ? formatMinutes(mins) : '—'
+  return mins != null ? formatMinutes(mins) : '-'
 })
 
 function questionTypeLabel(type: string) {
@@ -781,7 +781,7 @@ watch(
                 <span v-else class="text-surface-400">n/a</span>
               </td>
               <td class="px-6 py-3 text-surface-600 tabular-nums whitespace-nowrap">
-                {{ session.timeSpentSeconds > 0 ? formatDuration(session.timeSpentSeconds) : '—' }}
+                {{ session.timeSpentSeconds > 0 ? formatDuration(session.timeSpentSeconds) : '-' }}
               </td>
               <td class="px-6 py-3">
                 <AppBadge :variant="statusVariant(session.status)">

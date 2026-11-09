@@ -7,7 +7,7 @@ function unwrapUsers(data: unknown): UserDto[] {
 }
 
 /**
- * GET /api/v1/private/users — liste utilisateurs (Swagger Utilisateur / getAllUserPrivate).
+ * GET /api/v1/private/users - liste utilisateurs (Swagger Utilisateur / getAllUserPrivate).
  * Fallback : GET /api/v1/protected/users.
  */
 export async function listUsers(): Promise<UserDto[]> {

@@ -9,7 +9,7 @@ const JOIN_CODE_MESSAGES: Record<string, string> = {
   SESSION_EXPIRED: 'Session expirée. Recommencez depuis le dashboard.',
   PRESENCE_REQUIRED: 'Présence requise : scannez le QR en salle avant de commencer.',
   PRESENCE_SESSION_CLOSED: 'La session de présence est terminée.',
-  PRESENCE_SLOT_EXPIRED: 'QR expiré — rescannez l’écran du professeur.',
+  PRESENCE_SLOT_EXPIRED: 'QR expiré - rescannez l’écran du professeur.',
   PRESENCE_INVALID_TOKEN: 'QR invalide.',
   PRESENCE_RELAY_REVOKED: 'Affichage relais révoqué.',
   PRESENCE_NOT_ENROLLED: 'Vous n’êtes pas inscrit à cette salle.',

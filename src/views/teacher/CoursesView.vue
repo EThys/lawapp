@@ -67,7 +67,7 @@ const classroomRows = computed(() => {
         name: c.name?.trim() || `Salle #${c.id}`,
         kind: classroomKindLabel(kind),
         kindVariant: kind === 'training_cohort' ? 'brand' : 'muted',
-        description: c.description?.trim() || '—',
+        description: c.description?.trim() || '-',
         code: `CL${c.id}`,
       }
     })
@@ -77,7 +77,7 @@ const classroomRows = computed(() => {
     name: c.name,
     kind: classroomKindLabel(c.roomKind ?? 'university_class'),
     kindVariant: c.roomKind === 'training_cohort' ? 'brand' : 'muted',
-    description: c.subject || '—',
+    description: c.subject || '-',
     code: c.enrollmentCode,
   }))
 })

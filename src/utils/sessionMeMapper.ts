@@ -59,8 +59,8 @@ function mapAcademicPath(raw: unknown): StudentAcademicAffiliation | undefined {
   return {
     institutionKey: etabId != null ? String(etabId) : label,
     institutionLabel: label || (etabId != null ? `Établissement #${etabId}` : ''),
-    faculty: faculty || '—',
-    promotion: promotion || '—',
+    faculty: faculty || '-',
+    promotion: promotion || '-',
     classroomId: classroomId != null ? String(classroomId) : undefined,
     classroomLabel: pickString(obj, 'classroomLabel', 'classroomName') || undefined,
     status: normalizeAffiliationStatus(obj.status),
@@ -148,8 +148,22 @@ export function mergeSessionMeIntoUser(base: User, payload: unknown): User {
     rememberActiveRole(workspaceFromApi)
   }
 
+  const apiUserId = pickNumber(userNode, 'userId', 'id') ?? base.apiUserId
+  const email = pickString(userNode, 'email') || base.email
+  const firstName =
+    pickString(userNode, 'firstName', 'firstname', 'prenom', 'givenName') || base.firstName
+  const lastName =
+    pickString(userNode, 'lastName', 'lastname', 'nom', 'familyName') || base.lastName
+
   return {
     ...base,
+    id: apiUserId != null ? String(apiUserId) : base.id,
+    apiUserId,
+    email,
+    firstName,
+    lastName,
+    phone: pickString(userNode, 'phone', 'telephone') || base.phone,
+    city: pickString(userNode, 'city', 'ville') || base.city,
     role,
     hasTeacherProfile,
     hasStudentProfile,
@@ -158,6 +172,9 @@ export function mergeSessionMeIntoUser(base: User, payload: unknown): User {
     certified:
       base.certified ??
       (userNode.certified === true || userNode.isCertified === true),
+    premium:
+      base.premium ??
+      (userNode.premium === true || userNode.isPremium === true),
     teacherInstitutionAffiliation: teacherAffiliation ?? base.teacherInstitutionAffiliation,
     studentAcademicAffiliation: academicPath ?? base.studentAcademicAffiliation,
     studentInstitutionAffiliation: academicPath

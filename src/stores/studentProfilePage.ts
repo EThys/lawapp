@@ -51,7 +51,7 @@ export const useStudentProfilePageStore = defineStore('studentProfilePage', () =
       .map((c) => ({
         value: String(c.id),
         label: c.description?.trim()
-          ? `${c.name?.trim() || `Salle ${c.id}`} — ${c.description.trim()}`
+          ? `${c.name?.trim() || `Salle ${c.id}`} - ${c.description.trim()}`
           : c.name?.trim() || `Salle ${c.id}`,
       })),
   )

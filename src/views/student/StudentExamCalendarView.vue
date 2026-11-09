@@ -98,7 +98,7 @@ function downloadIcs() {
   }
   const ics = buildExamCalendarIcs(calendarEvents.value, window.location.origin)
   downloadTextFile(ics, 'lawapp-epreuves.ics', 'text/calendar;charset=utf-8')
-  appToast.success('Fichier .ics téléchargé — importez-le dans Google Calendar ou Outlook.')
+  appToast.success('Fichier .ics téléchargé - importez-le dans Google Calendar ou Outlook.')
 }
 
 function openGoogle(event: StudentExamCalendarEvent) {
@@ -155,7 +155,7 @@ function formatEventWindow(ev: StudentExamCalendarEvent): string {
               <p class="text-sm text-ink-muted mt-1 max-w-xl">
                 Téléchargez un fichier <strong class="font-medium text-ink">.ics</strong> (iCal) pour
                 Google Calendar, Outlook ou Apple Calendar. Les épreuves sans dates de publication n’apparaissent
-                pas ici — consultez le tableau de bord.
+                pas ici - consultez le tableau de bord.
               </p>
             </div>
           </div>
@@ -238,7 +238,7 @@ function formatEventWindow(ev: StudentExamCalendarEvent): string {
           <AppCard v-if="unscheduledEvaluations.length" class="p-5 space-y-3" :hover="false">
             <h3 class="font-semibold text-ink">Sans créneau publié</h3>
             <p class="text-xs text-ink-muted">
-              Pas de dates « disponible du / au » — restent accessibles depuis le dashboard.
+              Pas de dates « disponible du / au » - restent accessibles depuis le dashboard.
             </p>
             <ul class="space-y-2">
               <li

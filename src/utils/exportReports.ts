@@ -1,4 +1,4 @@
-/** Export Excel / PDF — chargement dynamique pour ne pas alourdir le bundle initial. */
+/** Export Excel / PDF - chargement dynamique pour ne pas alourdir le bundle initial. */
 
 export async function downloadExcel(rows: string[][], filename: string, sheetName = 'Données') {
   if (rows.length === 0) return

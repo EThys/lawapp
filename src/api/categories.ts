@@ -28,7 +28,7 @@ function unwrapDocumentCategories(data: unknown): DocumentCategoryEntity[] {
   return unwrapList<DocumentCategoryEntity>(data).filter((c) => c && typeof c.id === 'number')
 }
 
-// —— categorie-controller ——
+// -- categorie-controller --
 
 /** POST /api/v1/private/categorie */
 export async function createCategorie(payload: CategorieRequest): Promise<CategorieEntity | null> {
@@ -48,7 +48,7 @@ export async function getCategorieById(id: number): Promise<CategorieEntity | nu
   return unwrapCategory(data)
 }
 
-// —— categorie-contenu-controller ——
+// -- categorie-contenu-controller --
 
 /** POST /api/v1/private/categoriecontenu */
 export async function createCategorieContenu(
@@ -74,7 +74,7 @@ export async function getCategorieContenuById(id: number): Promise<CategorieCont
   return unwrapCategorieContenus(data)[0] ?? null
 }
 
-// —— document-categorie-controller ——
+// -- document-categorie-controller --
 
 /** POST /api/v1/private/cat-document */
 export async function createDocumentCategory(

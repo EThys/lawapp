@@ -6,7 +6,7 @@ import uccLogo from '@/assets/logo_ucc.jpeg'
 
 const year = new Date().getFullYear()
 
-/** 5 emplacements partenaires — le bandeau défile automatiquement. */
+/** 5 emplacements partenaires - le bandeau défile automatiquement. */
 const partners = [
   {
     id: 'ucc',

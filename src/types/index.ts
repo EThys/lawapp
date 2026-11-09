@@ -48,7 +48,7 @@ export interface Question {
   options?: QuestionOption[]
   correctAnswer?: string | boolean
   explanation?: string
-  /** Cas pratique — énoncé principal (Swagger passage). */
+  /** Cas pratique - énoncé principal (Swagger passage). */
   promptTitle?: string
   /** Pièce jointe consigne (base64 ou URL). */
   promptFileContent?: string
@@ -124,11 +124,11 @@ export interface Evaluation {
   sharedToClassAt: string | null
   /** Si true, l'étudiant doit saisir le code avant de rejoindre. */
   requiresAccessCode: boolean
-  /** Swagger EvaluationRequest — durée ou compteur métier backend. */
+  /** Swagger EvaluationRequest - durée ou compteur métier backend. */
   compteur?: number
-  /** Swagger — annexe générale (base64 / URL). */
+  /** Swagger - annexe générale (base64 / URL). */
   fileContent?: string
-  /** Portée de publication (UI — backend à brancher). */
+  /** Portée de publication (UI - backend à brancher). */
   publicationScope?: EvaluationPublicationScope
   linkedInstitutionKey?: string | null
   linkedInstitutionLabel?: string | null
@@ -155,7 +155,7 @@ export interface StudentAnswer {
   fileName?: string
 }
 
-/** Note manuelle enseignant par question (ouverte / document). Stockage local — pas d’API backend. */
+/** Note manuelle enseignant par question (ouverte / document). Stockage local - pas d’API backend. */
 export interface QuestionGrade {
   questionId: string
   pointsAwarded: number

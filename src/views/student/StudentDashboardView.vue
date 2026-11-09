@@ -578,7 +578,7 @@ onUnmounted(() => {
         <div class="border-b border-line mb-4 sm:mb-5 pb-4">
           <h3 class="font-display text-ink text-lg">Mes formations</h3>
           <p class="text-xs text-ink-faint mt-1">
-            Épreuves réservées à votre salle (lien reçu du formateur) — hors catalogue public.
+            Épreuves réservées à votre salle (lien reçu du formateur) - hors catalogue public.
           </p>
         </div>
         <div class="dashboard-stack">

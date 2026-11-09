@@ -262,11 +262,11 @@ function localAnswerDocumentFilename(questionId: string): string {
 }
 
 function studentAnswerDisplay(a: EvaluationSubmissionAnswerDetail) {
-  if (answerDocumentContent(a)) return '—'
+  if (answerDocumentContent(a)) return '-'
   if (a.selectedOptionText) return a.selectedOptionText
   if (a.textResponse) return a.textResponse
   if (a.selectedOptionId != null) return `Option #${a.selectedOptionId}`
-  return '—'
+  return '-'
 }
 
 function kindLabel(kind?: string) {
@@ -446,12 +446,12 @@ const liveManualTotal = computed(() =>
 
       <div class="sd-stats">
         <div class="sd-stat">
-          <p class="sd-stat__value">{{ session.submittedAt ? formatDate(session.submittedAt) : '—' }}</p>
+          <p class="sd-stat__value">{{ session.submittedAt ? formatDate(session.submittedAt) : '-' }}</p>
           <p class="sd-stat__label">Soumis le</p>
         </div>
         <div class="sd-stat">
           <p class="sd-stat__value tabular-nums">
-            {{ session.timeSpentSeconds > 0 ? formatDuration(session.timeSpentSeconds) : '—' }}
+            {{ session.timeSpentSeconds > 0 ? formatDuration(session.timeSpentSeconds) : '-' }}
           </p>
           <p class="sd-stat__label">Temps passé</p>
         </div>
@@ -626,7 +626,7 @@ const liveManualTotal = computed(() =>
               v-else-if="answer.score != null || answer.feedback"
               class="text-xs text-ink-muted"
             >
-              Note auto : {{ answer.score ?? '—' }}
+              Note auto : {{ answer.score ?? '-' }}
               <template v-if="answer.feedback"> · {{ answer.feedback }}</template>
             </p>
           </article>

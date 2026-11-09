@@ -325,7 +325,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     )
   }
 
-  /** Déjà passée (local) — complément si le backend laisse encore l’id dans « repondre ». */
+  /** Déjà passée (local) - complément si le backend laisse encore l’id dans « repondre ». */
   function studentAlreadyFinishedEvaluation(
     evaluation: Evaluation,
     studentUserId: string,
@@ -420,7 +420,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     }
   }
 
-  /** GET public/evaluations/{id} — résolution par code EV{id} / id numérique. */
+  /** GET public/evaluations/{id} - résolution par code EV{id} / id numérique. */
   async function fetchEvaluationById(apiId: number): Promise<Evaluation | null> {
     try {
       const api = await evaluationsApi.getPublicEvaluation(apiId)
@@ -434,7 +434,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     }
   }
 
-  /** GET protected/evaluations/{id}/passage — feuille pour passer l’épreuve (sans bonnes réponses). */
+  /** GET protected/evaluations/{id}/passage - feuille pour passer l’épreuve (sans bonnes réponses). */
   async function loadPassageFromApi(apiId: number): Promise<Evaluation | null> {
     try {
       const passage = await evaluationsApi.getEvaluationPassage(apiId)
@@ -841,7 +841,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     return enriched
   }
 
-  /** GET private/evaluations/{id}/submissions — liste enseignant. */
+  /** GET private/evaluations/{id}/submissions - liste enseignant. */
   async function syncSubmissionsForEvaluation(apiEvaluationId: number): Promise<ExamSession[]> {
     if (!isApiEnabled()) return []
     try {
@@ -1050,7 +1050,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     return primary ?? upsertApiSession(mapped)
   }
 
-  /** GET protected/evaluations/{id}/ma-soumission — fusionne dans la session locale si possible. */
+  /** GET protected/evaluations/{id}/ma-soumission - fusionne dans la session locale si possible. */
   async function loadMySubmission(
     apiEvaluationId: number,
     preferSessionId?: string,
@@ -1420,7 +1420,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     )
   }
 
-  /** Toutes les épreuves accessibles (dédupliquées) — calendrier, exports iCal. */
+  /** Toutes les épreuves accessibles (dédupliquées) - calendrier, exports iCal. */
   function getCalendarEvaluationsForStudent(studentUserId: string): Evaluation[] {
     const byId = new Map<string, Evaluation>()
     for (const e of getPersonalizedEvaluationsForStudent(studentUserId)) {

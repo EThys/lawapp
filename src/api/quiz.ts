@@ -26,7 +26,7 @@ const NOTION_TYPE_PATHS = [
   'private/quiz/notion-types',
 ] as const
 
-/** GET notion-types — essaie public puis protected/private si besoin. */
+/** GET notion-types - essaie public puis protected/private si besoin. */
 export async function listNotionTypes(): Promise<QuizNotionType[]> {
   let lastError: unknown
   for (const path of NOTION_TYPE_PATHS) {
@@ -85,7 +85,7 @@ export async function createQuiz(payload: QuizRequest): Promise<QuizDetail | Qui
   return created
 }
 
-/** POST /v1/protected/quiz/{id}/progression — complétion d’un niveau */
+/** POST /v1/protected/quiz/{id}/progression - complétion d’un niveau */
 export async function recordQuizProgression(
   quizId: number,
   payload: QuizProgressUpdateRequest,
@@ -97,7 +97,7 @@ export async function recordQuizProgression(
   return v1Post<unknown>(`protected/quiz/${quizId}/progression`, body)
 }
 
-/** GET /v1/protected/quiz/progression — avancement global */
+/** GET /v1/protected/quiz/progression - avancement global */
 export async function getQuizProgressionOverview(): Promise<QuizUserProgressOverview> {
   const data = await v1Get<unknown>('protected/quiz/progression')
   return normalizeQuizProgressOverview(data)

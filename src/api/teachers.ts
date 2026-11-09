@@ -70,7 +70,7 @@ function unwrapTeachers(data: unknown): TeacherRecord[] {
     .filter((t): t is TeacherRecord => !!t)
 }
 
-/** GET /v1/protected/teachers — liste des enseignants (Swagger teacher-controller). */
+/** GET /v1/protected/teachers - liste des enseignants (Swagger teacher-controller). */
 export async function listTeachers(): Promise<TeacherRecord[]> {
   const data = await v1Get<unknown>('protected/teachers')
   return unwrapTeachers(data)
@@ -120,7 +120,7 @@ function parseTeacherFromCreateResponse(data: unknown): TeacherRecord | null {
 }
 
 /**
- * POST /v1/private/teachers — création profil enseignant.
+ * POST /v1/private/teachers - création profil enseignant.
  * Renvoie le Teacher extrait de la réponse si possible.
  */
 export async function registerTeacherProfile(
@@ -134,7 +134,7 @@ export async function registerTeacherProfile(
   }
 }
 
-/** PUT /api/v1/protected/teachers/validation — validation compte enseignant. */
+/** PUT /api/v1/protected/teachers/validation - validation compte enseignant. */
 export async function validateTeacherAccount(
   teacherId: number,
   state: boolean,

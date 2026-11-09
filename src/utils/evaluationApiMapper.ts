@@ -278,7 +278,7 @@ export interface ExamIntroAnticheatRule {
   tone: ExamIntroRuleTone
 }
 
-/** Règles affichées à l'intro — alignées sur antiCheat / settings de l'évaluation (API passage). */
+/** Règles affichées à l'intro - alignées sur antiCheat / settings de l'évaluation (API passage). */
 export function examIntroAnticheatRules(ev: Evaluation): ExamIntroAnticheatRule[] {
   const ac = ev.antiCheat
   const allowDoc =
@@ -632,9 +632,9 @@ export function mapLocalQuestionsToApiRequest(data: {
   availableFrom: string | null
   availableUntil: string | null
   questions: Question[]
-  /** Swagger `compteur` — durée de l'épreuve en minutes. */
+  /** Swagger `compteur` - durée de l'épreuve en minutes. */
   durationMinutes?: number
-  /** Swagger `fileContent` — annexe PDF (data URL ou base64). */
+  /** Swagger `fileContent` - annexe PDF (data URL ou base64). */
   fileContent?: string
   antiCheat?: AntiCheatConfig
   settings?: Pick<EvaluationSettings, 'shuffleQuestions' | 'allowDocumentUpload'>
@@ -713,7 +713,7 @@ export function mapLocalQuestionsToApiRequest(data: {
   return body
 }
 
-/** Nettoie le JSON avant POST — format réel backend (isGoal, dates, compteur, anticheat, criteres). */
+/** Nettoie le JSON avant POST - format réel backend (isGoal, dates, compteur, anticheat, criteres). */
 export function sanitizeEvaluationRequest(payload: EvaluationRequest): EvaluationRequest {
   const cleanOptions = (payload.option ?? []).map((block) => ({
     question: {
@@ -1069,7 +1069,7 @@ function answersFromApiDetail(
   return { answers: mappedAnswers, grades, maxScore, gradedAt }
 }
 
-/** Durée passée sur l’épreuve — champs API possibles ou delta startedAt → submittedAt. */
+/** Durée passée sur l’épreuve - champs API possibles ou delta startedAt → submittedAt. */
 export function resolveSubmissionTimeSpentSeconds(
   source: EvaluationSubmissionSummary | EvaluationSubmissionDetail | Record<string, unknown>,
   fallback?: { startedAt?: string; submittedAt?: string },

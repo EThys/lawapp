@@ -299,7 +299,7 @@ export interface QuestionAnswerItemRequest {
 
 export interface EvaluationAnswerSubmitRequest {
   answers: QuestionAnswerItemRequest[]
-  /** Non documenté OpenAPI — accepté si le backend le persiste. */
+  /** Non documenté OpenAPI - accepté si le backend le persiste. */
   timeSpentSeconds?: number
   startedAt?: string
 }
@@ -337,7 +337,7 @@ export interface EvaluationSubmissionAnswerDetail {
   optionCorrect?: boolean
   /** Variante renvoyée par certains builds backend. */
   isOptionCorrect?: boolean | null
-  /** Cas pratique — consigne (Swagger passage / soumission). */
+  /** Cas pratique - consigne (Swagger passage / soumission). */
   promptTitle?: string
   promptFileContent?: string
   fileContent?: string
@@ -452,6 +452,18 @@ export interface Devise {
   tauxLocal?: number
   active?: boolean
   isActive?: boolean
+}
+
+/** OpenAPI OfferView (GET public/payment/offers) */
+export interface OfferView {
+  id: number
+  code?: string
+  name?: string
+  /** STUDENT | TEACHER */
+  audience?: string
+  priceUsd?: number
+  durationMonths?: number
+  description?: string
 }
 
 export interface TeacherType {

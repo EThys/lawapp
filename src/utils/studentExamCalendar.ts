@@ -123,7 +123,7 @@ export function buildExamCalendarIcs(
     'PRODID:-//LawApp//Epreuves etudiant//FR',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:LawApp — Mes épreuves',
+    'X-WR-CALNAME:LawApp - Mes épreuves',
   ]
 
   const stamp = formatIcsUtc(new Date())

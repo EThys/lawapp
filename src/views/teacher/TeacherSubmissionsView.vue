@@ -54,7 +54,7 @@ const {
             <AppBadge v-if="Number(row.violationCount) > 0" variant="danger">
               {{ row.alerts }} alerte(s)
             </AppBadge>
-            <span v-else class="text-ink-faint">—</span>
+            <span v-else class="text-ink-faint">-</span>
           </template>
         </AppDataTable>
         <p class="mt-3 text-xs text-ink-muted">

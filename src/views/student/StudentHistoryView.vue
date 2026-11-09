@@ -260,7 +260,7 @@ const passedTableRows = computed(() =>
     session: s,
     title: evaluationTitleForSession(s),
     date: s.submittedAt ? formatDate(s.submittedAt) : formatDate(s.startedAt),
-    score: s.score !== undefined ? `${s.score}/${s.maxScore ?? '—'}` : '-',
+    score: s.score !== undefined ? `${s.score}/${s.maxScore ?? '-'}` : '-',
     status: SESSION_STATUS_LABELS[s.status],
     resultPath: studentResultPath(s),
   }))

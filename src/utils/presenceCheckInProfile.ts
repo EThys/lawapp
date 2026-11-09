@@ -14,19 +14,19 @@ const GENDER_LABELS: Record<string, string> = {
 }
 
 export function formatGenderLabel(raw?: string | null): string {
-  if (!raw?.trim()) return '—'
+  if (!raw?.trim()) return '-'
   const key = raw.trim()
   return GENDER_LABELS[key] ?? GENDER_LABELS[key.toUpperCase()] ?? key
 }
 
 function profileFromCatalog(dto: StudentDetailDto): PresenceCheckInSnapshot {
   return {
-    firstName: dto.firstName?.trim() || '—',
-    lastName: dto.lastName?.trim() || '—',
+    firstName: dto.firstName?.trim() || '-',
+    lastName: dto.lastName?.trim() || '-',
     genderLabel: formatGenderLabel(dto.gender),
-    university: dto.etablissement?.name?.trim() || '—',
-    faculty: '—',
-    promotion: dto.promotion?.name?.trim() || (dto.promotionId ? `Promo #${dto.promotionId}` : '—'),
+    university: dto.etablissement?.name?.trim() || '-',
+    faculty: '-',
+    promotion: dto.promotion?.name?.trim() || (dto.promotionId ? `Promo #${dto.promotionId}` : '-'),
   }
 }
 
@@ -38,16 +38,16 @@ function profileFromUser(user: User, studentUserId: string): PresenceCheckInSnap
     gender = extractStudentFromProfile(loadStoredMemberProfile())?.gender
   }
   return {
-    firstName: user.firstName?.trim() || '—',
-    lastName: user.lastName?.trim() || '—',
+    firstName: user.firstName?.trim() || '-',
+    lastName: user.lastName?.trim() || '-',
     genderLabel: formatGenderLabel(gender),
     university:
       acad?.institutionLabel?.trim() ||
       user.studentInstitutionAffiliation?.institutionLabel?.trim() ||
       user.institution?.trim() ||
-      '—',
-    faculty: acad?.faculty?.trim() || '—',
-    promotion: acad?.promotion?.trim() || '—',
+      '-',
+    faculty: acad?.faculty?.trim() || '-',
+    promotion: acad?.promotion?.trim() || '-',
   }
 }
 
@@ -63,12 +63,12 @@ export function resolvePresenceCheckInSnapshot(studentUserId: string): PresenceC
   const user = auth.getUserById(studentUserId)
   if (user) return profileFromUser(user, studentUserId)
   return {
-    firstName: '—',
+    firstName: '-',
     lastName: studentUserId,
-    genderLabel: '—',
-    university: '—',
-    faculty: '—',
-    promotion: '—',
+    genderLabel: '-',
+    university: '-',
+    faculty: '-',
+    promotion: '-',
   }
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Boutons larges, tactiles — choix unique. */
+/** Boutons larges, tactiles - choix unique. */
 withDefaults(
   defineProps<{
     modelValue: string

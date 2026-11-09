@@ -88,7 +88,7 @@ export function useTeacherEvaluationLists() {
         statusKey: session.status,
         score:
           session.score == null
-            ? '—'
+            ? '-'
             : `${session.score}${session.maxScore != null ? ` / ${session.maxScore}` : ''}`,
         startedAt: formatDate(session.startedAt),
         alerts: session.violations.length,

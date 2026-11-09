@@ -338,13 +338,13 @@ function studentAnswerDisplay(a: EvaluationSubmissionAnswerDetail) {
 
   if (a.selectedOptionText) return a.selectedOptionText
 
-  if (answerDocumentContent(a)) return '—'
+  if (answerDocumentContent(a)) return '-'
 
   if (a.textResponse) return a.textResponse
 
   if (a.selectedOptionId != null) return `Option #${a.selectedOptionId}`
 
-  return '—'
+  return '-'
 
 }
 
@@ -482,7 +482,7 @@ function scoreBadgeLabel(a: EvaluationSubmissionAnswerDetail) {
 
   if (v === false) return 'Incorrect'
 
-  return '—'
+  return '-'
 
 }
 

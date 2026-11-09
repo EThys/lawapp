@@ -1,5 +1,5 @@
 /**
- * Principales villes RDC (suggestions combobox — saisie libre toujours possible).
+ * Principales villes RDC (suggestions combobox - saisie libre toujours possible).
  * Liste statique pour éviter d’embarquer la base mondiale `country-state-city` (~8 Mo).
  */
 export const CITIES_CONGO: string[] = [

@@ -102,3 +102,15 @@ export function validateCdPhone(localRaw: string, defaultCountry: CountryCode | 
 export function phoneForApi(raw: string, defaultCountry: CountryCode | string = 'CD'): string {
   return toE164Phone(raw, defaultCountry) || fullCdE164Phone(raw)
 }
+
+/**
+ * Pour FlexPay / Mobile Money : exactement 12 chiffres `243XXXXXXXXX`
+ * (indicatif 243 + 9 locaux). Ni `+`, ni 9 chiffres seuls -
+ * sinon FlexPay répond « La taille du numéro de téléphone ne correspond pas ».
+ */
+export function phoneForMobileMoneyApi(raw: string): string {
+  const local = normalizeCdLocalDigits(raw)
+  if (!local) return ''
+  if (local.length === 12 && local.startsWith('243')) return local
+  return `243${local}`
+}

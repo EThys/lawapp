@@ -71,7 +71,7 @@ export const useVerificationStore = defineStore('verification', () => {
     }
   }
 
-  /** Mot de passe oublié — envoi du code (endpoint dédié, pas OTP inscription). */
+  /** Mot de passe oublié - envoi du code (endpoint dédié, pas OTP inscription). */
   async function sendPasswordResetCode() {
     if (!identifier.value) {
       error.value = 'Adresse e-mail manquante.'
@@ -90,7 +90,7 @@ export const useVerificationStore = defineStore('verification', () => {
     }
   }
 
-  /** Mot de passe oublié — vérification du code avant reset password. */
+  /** Mot de passe oublié - vérification du code avant reset password. */
   async function verifyPasswordResetCode(code: string, opts?: { keepIdentifier?: boolean }) {
     if (!identifier.value) {
       error.value = 'Adresse e-mail manquante.'

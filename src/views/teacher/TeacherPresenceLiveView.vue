@@ -297,7 +297,7 @@ function openFullscreenQr() {
         :pageable="presentRows.length > 15"
         :page-size="20"
       />
-      <p v-else class="text-sm text-ink-muted">Aucun pointage pour l’instant — les lignes apparaissent dès le premier scan.</p>
+      <p v-else class="text-sm text-ink-muted">Aucun pointage pour l’instant - les lignes apparaissent dès le premier scan.</p>
     </AppCard>
 
     <AppCard class="p-5 space-y-3">
@@ -322,7 +322,7 @@ function openFullscreenQr() {
           </div>
         </div>
         <p v-if="slotAttempts.length" class="text-sm text-ink-muted">
-          QR expiré (slot) : {{ slotAttempts.length }} tentative(s) — voir logs agrégés.
+          QR expiré (slot) : {{ slotAttempts.length }} tentative(s) - voir logs agrégés.
         </p>
         <p v-if="!attempts.length" class="text-sm text-ink-muted">Aucune tentative refusée.</p>
       </template>

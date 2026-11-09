@@ -19,7 +19,7 @@ function unwrapEvaluations(data: unknown): ApiEvaluation[] {
   return unwrapList<ApiEvaluation>(data).filter((e) => e && typeof e.id === 'number')
 }
 
-/** GET /api/v1/public/evaluations — liste (souvent avec bonnes réponses QCM). */
+/** GET /api/v1/public/evaluations - liste (souvent avec bonnes réponses QCM). */
 export async function listPublicEvaluations(): Promise<ApiEvaluation[]> {
   const data = await apiGet<unknown>('public/evaluations', true)
   return unwrapEvaluations(data)
@@ -35,7 +35,7 @@ export async function getPublicEvaluation(id: number): Promise<ApiEvaluation | n
   return list.find((e) => e.id === id) ?? list[0] ?? unwrapObject<ApiEvaluation>(data)
 }
 
-/** POST /api/v1/private/evaluations — création (enseignant). */
+/** POST /api/v1/private/evaluations - création (enseignant). */
 export async function createEvaluation(
   payload: EvaluationRequest,
 ): Promise<ApiMessageResponse & { id?: number | string; evaluationId?: number | string }> {
@@ -144,7 +144,7 @@ export async function listAnswerableEvaluations(): Promise<EvaluationAnswerableS
   return unwrapList<EvaluationAnswerableSummary>(data).filter((e) => e && typeof e.id === 'number')
 }
 
-/** GET /api/v1/protected/evaluations/for-me — épreuves ciblées (parcours verified). */
+/** GET /api/v1/protected/evaluations/for-me - épreuves ciblées (parcours verified). */
 export async function listForMeEvaluations(): Promise<EvaluationAnswerableSummary[]> {
   const data = await apiGet<unknown>('protected/evaluations/for-me')
   return unwrapList<EvaluationAnswerableSummary>(data).filter((e) => e && typeof e.id === 'number')
@@ -220,7 +220,7 @@ export async function getEvaluationPassage(id: number): Promise<EvaluationPassag
   throw new Error('Feuille d\'évaluation introuvable ou format inattendu.')
 }
 
-/** POST /api/v1/protected/evaluations/{id}/reponses — seule API de soumission des réponses. */
+/** POST /api/v1/protected/evaluations/{id}/reponses - seule API de soumission des réponses. */
 export async function submitEvaluationAnswers(
   id: number,
   payload: EvaluationAnswerSubmitRequest,
@@ -228,7 +228,7 @@ export async function submitEvaluationAnswers(
   return apiPost(`protected/evaluations/${id}/reponses`, payload)
 }
 
-/** GET /api/v1/private/evaluations/{id}/submissions — liste (enseignant créateur). */
+/** GET /api/v1/private/evaluations/{id}/submissions - liste (enseignant créateur). */
 export async function listEvaluationSubmissions(
   evaluationId: number,
 ): Promise<EvaluationSubmissionSummary[]> {
@@ -306,7 +306,7 @@ export function seedMySubmissionCache(
   mySubmissionCache.set(evaluationId, { result: detail, ts: Date.now() })
 }
 
-/** GET ma-soumission — avec cache pour éviter des 404 répétés sur le même id. */
+/** GET ma-soumission - avec cache pour éviter des 404 répétés sur le même id. */
 export async function getMySubmission(
   evaluationId: number,
   options?: { force?: boolean },
