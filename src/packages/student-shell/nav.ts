@@ -33,6 +33,7 @@ export const STUDENT_PAGE_TITLES: StudentNavMeta[] = [
   { path: '/student/profile', title: 'Profil étudiant' },
   { path: '/join/group', title: 'Rejoindre une salle' },
   { path: '/', title: 'Site public', exact: true },
+  { path: '/account/abonnement', title: 'Abonnement' },
   { path: '/account', title: 'Compte' },
 ]
 

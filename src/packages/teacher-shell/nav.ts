@@ -45,6 +45,7 @@ export const TEACHER_PAGE_TITLES: TeacherNavMeta[] = [
   { path: '/teacher/profile', title: 'Profil enseignant' },
   { path: '/teacher/session', title: 'Correction de soumission' },
   { path: '/teacher/evaluation', title: 'Détail évaluation' },
+  { path: '/account/abonnement', title: 'Abonnement' },
   { path: '/account', title: 'Compte' },
 ]
 

@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppDecorativeBg from '@/components/ui/AppDecorativeBg.vue'
 import HeroGreenPanel from '@/components/home/HeroGreenPanel.vue'
+import HomePricingSection from '@/components/home/HomePricingSection.vue'
 import AppDisclosure from '@/components/ui/AppDisclosure.vue'
 import {
   ArrowRight,
@@ -13,7 +14,6 @@ import {
   Clock,
   BarChart3,
   FileText,
-  Lock,
   Sparkles,
   Briefcase,
   Award,
@@ -198,7 +198,6 @@ const pillars = [
   { icon: FileText, label: '4 types d\'évaluation' },
   { icon: Clock, label: 'Chrono par session' },
   { icon: Shield, label: 'Anti-triche configurable' },
-  { icon: Lock, label: 'Comptes séparés' },
   { icon: BarChart3, label: 'Analyse des résultats' },
 ]
 
@@ -581,6 +580,8 @@ onUnmounted(() => {
         </div>
       </div>
     </section>
+
+    <HomePricingSection />
 
     <section id="faq" class="home-faq scroll-mt-20">
       <div class="home-faq__glow" aria-hidden="true" />
@@ -1350,11 +1351,11 @@ onUnmounted(() => {
 }
 
 .home-use-case {
-  overflow: hidden;
+  overflow: visible;
   border-radius: 0.85rem;
   background: white;
   box-shadow: 0 18px 44px rgb(13 71 161 / 0.08);
-  transition: transform 0.25s ease;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .home-use-case:hover {
@@ -1365,42 +1366,56 @@ onUnmounted(() => {
 .home-use-case__banner {
   position: relative;
   height: 9.5rem;
-  overflow: hidden;
+  overflow: visible;
+  border-radius: 0.85rem 0.85rem 0 0;
   background: var(--color-brand);
 }
 
 .home-use-case__pattern {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .home-use-case--gold .home-use-case__banner {
+  background: color-mix(in srgb, var(--color-brand) 88%, #c9a227 12%);
+}
+
+.home-use-case--gold .home-use-case__pattern {
   filter: hue-rotate(-18deg) saturate(1.15);
 }
 
 .home-use-case--slate .home-use-case__banner {
+  background: color-mix(in srgb, var(--color-brand) 55%, #64748b 45%);
+}
+
+.home-use-case--slate .home-use-case__pattern {
   filter: saturate(0.35) brightness(0.95);
 }
 
 .home-use-case__icon-wrap {
   position: absolute;
   left: 1.25rem;
-  bottom: -1.25rem;
+  bottom: -1.35rem;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   border-radius: 0.75rem;
   background: white;
   border: 1px solid var(--color-line);
   color: var(--color-brand-dark);
-  box-shadow: 0 10px 24px rgb(15 23 42 / 0.1);
+  box-shadow: 0 10px 24px rgb(15 23 42 / 0.12);
 }
 
 .home-use-case__body {
-  padding: 1.85rem 1.15rem 1.25rem;
+  padding: 2.15rem 1.15rem 1.25rem;
 }
 
 .home-use-case__body h3 {
@@ -1979,7 +1994,7 @@ onUnmounted(() => {
   color: var(--color-ink-muted);
 }
 
-/* CTA « Prêt à créer vos évaluations ? » — fond blanc, libellé bleu */
+/* CTA « Prêt à créer vos évaluations ? » - fond blanc, libellé bleu */
 .home-cta__btn-light {
   background-color: #fff !important;
   color: var(--color-accent) !important;
