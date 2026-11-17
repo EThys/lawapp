@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { useAuthStore } from '@/stores/auth'
 import {
   formatPaymentDate,
   paymentStatusLabel,
@@ -28,7 +27,6 @@ import {
 
 const PAGE_SIZE = 5
 
-const auth = useAuthStore()
 const sub = useSubscriptionStore()
 const {
   loading,
