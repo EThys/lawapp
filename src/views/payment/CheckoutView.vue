@@ -17,6 +17,8 @@ import { extractApiError } from '@/api/client'
 import { phoneForMobileMoneyApi, validateCdPhone } from '@/utils/auth'
 import AppLogo from '@/components/brand/AppLogo.vue'
 import AppPhoneInput from '@/components/ui/AppPhoneInput.vue'
+import AppSkeleton from '@/components/ui/AppSkeleton.vue'
+import AppShimmerForm from '@/components/loading/AppShimmerForm.vue'
 import {
   Check,
   CreditCard,
@@ -55,6 +57,8 @@ const phaseMessage = ref('')
 const waitHint = ref('Validez la demande sur votre téléphone (PIN Mobile Money).')
 const elapsedSec = ref(0)
 const pollCount = ref(0)
+/** Lien FlexPaie carte (redirection + secours si le navigateur bloque). */
+const cardPaymentUrl = ref('')
 
 const baselinePaymentId = ref<number | null>(null)
 const baselinePremium = ref(false)
@@ -259,17 +263,33 @@ async function submitPayment() {
         offerId: o.id,
         audience: o.audience,
       })
-      if (res.url) {
-        phase.value = 'waiting'
-        phaseMessage.value = 'Redirection vers le paiement carte…'
-        window.location.assign(res.url)
-        return
-      }
-      if (res.code != null && String(res.code) !== '0') {
+      if (res.code != null && String(res.code) !== '0' && !res.url) {
         formError.value = res.message || 'Paiement carte refusé.'
         return
       }
-      startWaiting(res.message || 'Paiement carte initié, confirmation en cours…')
+      if (res.url) {
+        cardPaymentUrl.value = res.url
+        try {
+          sessionStorage.setItem(
+            'lawapp_pending_card_pay',
+            JSON.stringify({ offerId: o.id, at: Date.now() }),
+          )
+        } catch {
+          /* ignore */
+        }
+        phase.value = 'waiting'
+        phaseMessage.value =
+          res.message || 'Redirection vers la page sécurisée FlexPaie…'
+        waitHint.value = 'Finalisez le paiement carte, puis vous reviendrez sur LawApp.'
+        // Laisse le temps d’afficher le lien de secours avant la redirection.
+        window.setTimeout(() => {
+          window.location.assign(res.url!)
+        }, 250)
+        return
+      }
+      formError.value =
+        res.message ||
+        'Aucun lien de paiement carte reçu. Réessayez ou contactez le support.'
       return
     }
 
@@ -301,6 +321,7 @@ function retryForm() {
   phase.value = 'form'
   phaseMessage.value = ''
   formError.value = ''
+  cardPaymentUrl.value = ''
 }
 
 function resumeWaiting() {
@@ -336,6 +357,32 @@ async function load() {
       sessionStorage.removeItem('lawapp_pending_offer')
     } catch {
       /* private mode */
+    }
+
+    // Retour depuis FlexPaie (approve / cancel / decline → /paiement?offer=…)
+    let resumeCard = false
+    try {
+      const raw = sessionStorage.getItem('lawapp_pending_card_pay')
+      if (raw) {
+        const pending = JSON.parse(raw) as { offerId?: number; at?: number }
+        if (pending.offerId === found.id && Date.now() - (pending.at ?? 0) < 30 * 60 * 1000) {
+          resumeCard = true
+        }
+        sessionStorage.removeItem('lawapp_pending_card_pay')
+      }
+    } catch {
+      /* ignore */
+    }
+    const statusHint = String(route.query.status || route.query.result || '').toLowerCase()
+    if (resumeCard || statusHint) {
+      payMethod.value = 'card'
+      if (/fail|cancel|decline|error|ko/.test(statusHint)) {
+        phase.value = 'failed'
+        phaseMessage.value = 'Paiement carte non confirmé. Vous pouvez réessayer.'
+      } else {
+        await snapshotBaseline()
+        startWaiting('Retour du paiement carte. Vérification en cours…')
+      }
     }
   } catch {
     loadError.value = 'Impossible de charger le paiement. Réessayez.'
@@ -376,9 +423,39 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
-    <div v-if="loading" class="pay-page__state">
-      <LoaderCircle class="w-6 h-6 animate-spin" />
-      Préparation du paiement…
+    <div
+      v-if="loading"
+      class="pay-page__shell pay-page__shell--shimmer"
+      aria-busy="true"
+      aria-label="Préparation du paiement"
+    >
+      <aside class="pay-page__summary pay-page__summary--shimmer">
+        <AppSkeleton width="9rem" height="0.7rem" class="pay-shimmer--on-dark" />
+        <AppSkeleton width="14rem" height="1.75rem" class="pay-shimmer--on-dark mt-3" />
+        <div class="pay-page__order pay-page__order--shimmer mt-6 space-y-3">
+          <div class="flex justify-between gap-4">
+            <div class="flex-1 space-y-2">
+              <AppSkeleton width="70%" height="1rem" class="pay-shimmer--on-dark" />
+              <AppSkeleton width="40%" height="0.75rem" class="pay-shimmer--on-dark" />
+            </div>
+            <AppSkeleton width="3.5rem" height="1.25rem" class="pay-shimmer--on-dark" />
+          </div>
+          <AppSkeleton width="100%" height="2.5rem" class="pay-shimmer--on-dark" />
+        </div>
+        <div class="mt-8 space-y-2">
+          <AppSkeleton width="10rem" height="0.75rem" class="pay-shimmer--on-dark" />
+          <AppSkeleton width="14rem" height="0.75rem" class="pay-shimmer--on-dark" />
+        </div>
+      </aside>
+      <main class="pay-page__main pay-page__main--shimmer">
+        <AppSkeleton width="8rem" height="0.75rem" class="mb-4" />
+        <div class="pay-shimmer-methods">
+          <AppSkeleton height="4.25rem" />
+          <AppSkeleton height="4.25rem" />
+        </div>
+        <AppSkeleton width="6rem" height="0.75rem" class="mt-6 mb-3" />
+        <AppShimmerForm :fields="2" />
+      </main>
     </div>
 
     <div v-else-if="loadError" class="pay-page__state pay-page__state--err">
@@ -420,19 +497,39 @@ onBeforeUnmount(() => {
         <!-- WAITING -->
         <div v-if="phase === 'waiting'" class="pay-wait">
           <div class="pay-wait__pulse" aria-hidden="true">
-            <Smartphone class="w-8 h-8" />
+            <CreditCard v-if="payMethod === 'card'" class="w-8 h-8" />
+            <Smartphone v-else class="w-8 h-8" />
           </div>
-          <h2 class="pay-wait__title">Vérifiez votre téléphone</h2>
+          <h2 class="pay-wait__title">
+            {{ payMethod === 'card' ? 'Paiement carte FlexPaie' : 'Vérifiez votre téléphone' }}
+          </h2>
           <p class="pay-wait__lead">{{ phaseMessage }}</p>
           <p v-if="payMethod === 'mobile'" class="pay-wait__phone">
             Demande envoyée au <strong>{{ maskedPhone }}</strong>
           </p>
 
-          <ol class="pay-wait__steps">
+          <div v-if="payMethod === 'card' && cardPaymentUrl" class="pay-wait__card-link">
+            <p class="pay-wait__hint">{{ waitHint }}</p>
+            <a
+              class="pay-btn pay-btn--primary"
+              :href="cardPaymentUrl"
+              rel="noopener noreferrer"
+            >
+              <CreditCard class="w-4 h-4" />
+              Ouvrir la page de paiement
+            </a>
+          </div>
+
+          <ol v-if="payMethod === 'mobile'" class="pay-wait__steps">
             <li>Ouvrez la notification Mobile Money</li>
             <li>Saisissez votre PIN (attention aux erreurs)</li>
             <li>Assurez-vous d’avoir un solde suffisant</li>
             <li>Restez sur cette page, le résultat s’affiche ici</li>
+          </ol>
+          <ol v-else class="pay-wait__steps">
+            <li>Vous êtes redirigé vers FlexPaie</li>
+            <li>Saisissez vos informations de carte</li>
+            <li>Revenez ensuite sur LawApp pour la confirmation</li>
           </ol>
 
           <div class="pay-wait__bar" aria-hidden="true">
@@ -449,7 +546,7 @@ onBeforeUnmount(() => {
               Vérifier maintenant
             </button>
             <button type="button" class="pay-btn pay-btn--ghost" @click="retryForm">
-              Changer de numéro
+              {{ payMethod === 'card' ? 'Changer de moyen' : 'Changer de numéro' }}
             </button>
           </div>
         </div>
@@ -541,9 +638,6 @@ onBeforeUnmount(() => {
               required
             />
           </div>
-          <p v-else class="pay-form__note">
-            Vous serez redirigé vers une page sécurisée pour saisir votre carte, puis revenu ici après confirmation.
-          </p>
 
           <p v-if="formError" class="pay-form__error" role="alert">{{ formError }}</p>
 
@@ -615,6 +709,25 @@ onBeforeUnmount(() => {
   color: #b91c1c;
 }
 
+.pay-wait__card-link {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.pay-wait__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.pay-wait__card-link .pay-btn {
+  text-decoration: none;
+}
+
 .pay-page__link {
   color: var(--color-brand);
   font-weight: 600;
@@ -632,11 +745,41 @@ onBeforeUnmount(() => {
     0 28px 64px rgb(13 71 161 / 0.12);
 }
 
+.pay-page__shell--shimmer {
+  min-height: 28rem;
+}
+
 @media (min-width: 860px) {
   .pay-page__shell {
     grid-template-columns: 0.95fr 1.15fr;
     min-height: 34rem;
   }
+}
+
+.pay-page__main--shimmer {
+  padding: 1.75rem 1.5rem 2rem;
+}
+
+.pay-shimmer-methods {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 520px) {
+  .pay-shimmer-methods {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pay-shimmer--on-dark.skeleton-block,
+.pay-page__summary--shimmer :deep(.skeleton-block) {
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.12) 0%,
+    rgb(255 255 255 / 0.28) 50%,
+    rgb(255 255 255 / 0.12) 100%
+  );
+  background-size: 200% 100%;
 }
 
 .pay-page__summary {

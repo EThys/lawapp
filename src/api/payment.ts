@@ -28,7 +28,91 @@ export interface ResponseTransaction {
 export interface ResponseTransactionCard {
   code?: string
   message?: string
+  /** URL de paiement FlexPaie (redirection carte). */
   url?: string
+  orderNumber?: string
+  reference?: string
+}
+
+/** Extrait l’URL de redirection carte depuis les formes courantes de réponse backend / FlexPaie. */
+export function extractCardPaymentUrl(raw: unknown): string | undefined {
+  if (!raw) return undefined
+  if (typeof raw === 'string') {
+    const s = raw.trim()
+    return /^https?:\/\//i.test(s) ? s : undefined
+  }
+  if (typeof raw !== 'object') return undefined
+
+  const obj = raw as Record<string, unknown>
+  const keys = [
+    'url',
+    'paymentUrl',
+    'payment_url',
+    'redirectUrl',
+    'redirect_url',
+    'link',
+    'href',
+    'approveUrl',
+    'approve_url',
+  ]
+
+  for (const key of keys) {
+    const val = obj[key]
+    if (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) {
+      return val.trim()
+    }
+  }
+
+  for (const nestedKey of ['data', 'result', 'payload', 'content', 'response', 'session']) {
+    const nested = obj[nestedKey]
+    const found = extractCardPaymentUrl(nested)
+    if (found) return found
+  }
+
+  return undefined
+}
+
+function normalizeCardResponse(raw: unknown): ResponseTransactionCard {
+  const root =
+    raw && typeof raw === 'object'
+      ? ((unwrapObject<Record<string, unknown>>(raw) as Record<string, unknown> | null) ??
+        (raw as Record<string, unknown>))
+      : {}
+  const nested =
+    root.data && typeof root.data === 'object'
+      ? (root.data as Record<string, unknown>)
+      : root
+
+  const code =
+    typeof nested.code === 'string' || typeof nested.code === 'number'
+      ? String(nested.code)
+      : typeof root.code === 'string' || typeof root.code === 'number'
+        ? String(root.code)
+        : undefined
+  const message =
+    typeof nested.message === 'string'
+      ? nested.message
+      : typeof root.message === 'string'
+        ? root.message
+        : undefined
+
+  return {
+    code,
+    message,
+    url: extractCardPaymentUrl(raw) ?? extractCardPaymentUrl(nested),
+    orderNumber:
+      typeof nested.orderNumber === 'string'
+        ? nested.orderNumber
+        : typeof root.orderNumber === 'string'
+          ? root.orderNumber
+          : undefined,
+    reference:
+      typeof nested.reference === 'string'
+        ? nested.reference
+        : typeof root.reference === 'string'
+          ? root.reference
+          : undefined,
+  }
 }
 
 export interface Paiement {
@@ -142,23 +226,22 @@ function normalizeSubscriptionStatus(raw: unknown): SubscriptionStatus {
       : {}
   const last = normalizePaiement(root.lastPayment)
   const subsRaw = Array.isArray(root.subscriptions) ? root.subscriptions : []
-  const subscriptions = subsRaw
-    .map((s) => {
-      if (!s || typeof s !== 'object') return null
-      const o = s as Record<string, unknown>
-      const offer = normalizeOffer(o.offer)
-      return {
-        id: typeof o.id === 'number' ? o.id : undefined,
-        audience: typeof o.audience === 'string' ? o.audience : undefined,
-        source: typeof o.source === 'string' ? o.source : undefined,
-        offer: offer ?? undefined,
-        startsAt: typeof o.startsAt === 'string' ? o.startsAt : undefined,
-        endsAt: typeof o.endsAt === 'string' ? o.endsAt : undefined,
-        status: typeof o.status === 'string' ? o.status : undefined,
-        active: typeof o.active === 'boolean' ? o.active : undefined,
-      } satisfies SubscriptionView
+  const subscriptions: SubscriptionView[] = []
+  for (const s of subsRaw) {
+    if (!s || typeof s !== 'object') continue
+    const o = s as Record<string, unknown>
+    const offer = normalizeOffer(o.offer)
+    subscriptions.push({
+      id: typeof o.id === 'number' ? o.id : undefined,
+      audience: typeof o.audience === 'string' ? o.audience : undefined,
+      source: typeof o.source === 'string' ? o.source : undefined,
+      offer: offer ?? undefined,
+      startsAt: typeof o.startsAt === 'string' ? o.startsAt : undefined,
+      endsAt: typeof o.endsAt === 'string' ? o.endsAt : undefined,
+      status: typeof o.status === 'string' ? o.status : undefined,
+      active: typeof o.active === 'boolean' ? o.active : undefined,
     })
-    .filter((s): s is SubscriptionView => s != null)
+  }
 
   return {
     subscriptionAmountUsd:
@@ -227,14 +310,12 @@ export async function subscribeWithMobileMoney(
     {}) as ResponseTransaction
 }
 
-/** POST /api/v1/protected/payment/card - abonnement carte. */
+/** POST /api/v1/protected/payment/card - abonnement carte (URL FlexPaie). */
 export async function subscribeWithCard(
   payload: TransactionCardRequest,
 ): Promise<ResponseTransactionCard> {
   const data = await apiPost<unknown>('protected/payment/card', payload)
-  return (unwrapObject<ResponseTransactionCard>(data) ??
-    (data as ResponseTransactionCard) ??
-    {}) as ResponseTransactionCard
+  return normalizeCardResponse(data)
 }
 
 /** GET /api/v1/protected/payment/subscription/status */
