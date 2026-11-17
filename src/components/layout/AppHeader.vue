@@ -44,15 +44,20 @@ const initials = computed(() => {
 
 const dashboardLink = computed(() => auth.homePath())
 
+/** Bandeau produit (haut) — aussi utile sur mobile où le nav principal est masqué. */
 const galaxyLinks = [
   { to: '/', label: 'LawApp50', match: (p: string) => p === '/' && route.hash !== '#tarifs' },
   { to: '/#tarifs', label: 'Prix', match: (p: string) => p === '/' && route.hash === '#tarifs' },
   { to: '/discover', label: 'Droit Ludique', match: (p: string) => p.startsWith('/discover') },
 ]
 
-/** Liens desktop uniquement : pas de doublon avec la barre galaxy (LawApp50 / Prix / Droit Ludique). */
+/** Nav principale (desktop) : Accueil / Prix / Droit Ludique + raccourcis compte. */
 const quickLinks = computed(() => {
-  const items: { to: string; label: string; match: (p: string) => boolean }[] = []
+  const items: { to: string; label: string; match: (p: string) => boolean }[] = [
+    { to: '/', label: 'Accueil', match: (p) => p === '/' && route.hash !== '#tarifs' },
+    { to: '/#tarifs', label: 'Prix', match: (p) => p === '/' && route.hash === '#tarifs' },
+    { to: '/discover', label: 'Droit Ludique', match: (p) => p.startsWith('/discover') },
+  ]
 
   if (auth.isCertified) {
     items.push({ to: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin') })
@@ -75,7 +80,7 @@ const quickLinks = computed(() => {
   return items
 })
 
-/** Hamburger = compte & actions (les liens publics restent dans la barre galaxy). */
+/** Hamburger = compte & actions (pas de doublon avec Accueil / Prix / Droit Ludique du nav). */
 const menuGroups = computed(() => {
   const account: { to: string; label: string; icon: typeof House; danger?: boolean }[] = []
 
@@ -249,20 +254,20 @@ onUnmounted(() => {
         <RouterLink to="/" class="app-header__brand" aria-label="LawApp50, accueil" @click="closeMenus">
           <AppLogo size="sm" caption="Évaluation & Formation" />
         </RouterLink>
-
-        <nav class="app-header__quick" aria-label="Navigation principale">
-          <RouterLink
-            v-for="item in quickLinks"
-            :key="item.to + item.label"
-            :to="item.to"
-            class="app-header__quick-link"
-            :class="{ 'app-header__quick-link--active': isNavActive(item.match) }"
-            @click="closeMenus"
-          >
-            {{ item.label }}
-          </RouterLink>
-        </nav>
       </div>
+
+      <nav class="app-header__quick" aria-label="Navigation principale">
+        <RouterLink
+          v-for="item in quickLinks"
+          :key="item.to + item.label"
+          :to="item.to"
+          class="app-header__quick-link"
+          :class="{ 'app-header__quick-link--active': isNavActive(item.match) }"
+          @click="closeMenus"
+        >
+          {{ item.label }}
+        </RouterLink>
+      </nav>
 
       <div class="app-header__end">
         <template v-if="auth.isAuthenticated">
