@@ -5,10 +5,10 @@ import { listPaymentOffers } from '@/api/payment'
 import type { OfferView } from '@/api/types'
 import { isApiEnabled } from '@/config/features'
 import { useAuthStore } from '@/stores/auth'
+import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import {
   Check,
   CreditCard,
-  LoaderCircle,
   Lock,
   ShieldCheck,
   Star,
@@ -27,7 +27,7 @@ const auth = useAuthStore()
 const router = useRouter()
 
 const offers = ref<OfferView[]>([])
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
 const audience = ref<AudienceTab>(
   auth.isStudent && !auth.isTeacher ? 'STUDENT' : 'TEACHER',
@@ -75,13 +75,6 @@ function durationLabel(months?: number) {
   if (months === 9) return '/ année acad.'
   if (months === 12) return '/ an'
   return `/ ${months} mois`
-}
-
-function durationPlain(months?: number) {
-  if (months == null || !Number.isFinite(months)) return 'Abonnement'
-  if (months === 1) return '1 mois'
-  if (months === 12) return '1 an'
-  return `${months} mois`
 }
 
 function formatPrice(usd?: number) {
@@ -138,12 +131,13 @@ function featureRows(_offer: OfferView, index: number, list: OfferView[]): Featu
 }
 
 async function loadOffers() {
-  if (!isApiEnabled()) {
-    error.value = 'Tarifs indisponibles hors mode API.'
-    return
-  }
   loading.value = true
   error.value = ''
+  if (!isApiEnabled()) {
+    error.value = 'Tarifs indisponibles hors mode API.'
+    loading.value = false
+    return
+  }
   try {
     const offerList = await listPaymentOffers()
     offers.value = offerList
@@ -273,9 +267,40 @@ onMounted(async () => {
         </button>
       </div>
 
-      <div v-if="loading" class="home-pricing__state" aria-busy="true">
-        <LoaderCircle class="w-5 h-5 animate-spin shrink-0" />
-        Chargement des offres…
+      <div
+        v-if="loading"
+        class="home-pricing__grid home-pricing__grid--shimmer"
+        style="--plan-cols: 3"
+        aria-busy="true"
+        aria-label="Chargement des offres"
+      >
+        <article
+          v-for="i in 3"
+          :key="i"
+          class="home-pricing__plan home-pricing__plan--shimmer"
+          :class="{ 'home-pricing__plan--featured': i === 2 }"
+        >
+          <div class="home-pricing__plan-head space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <AppSkeleton width="8rem" height="1.1rem" />
+              <AppSkeleton v-if="i === 2" width="5.5rem" height="1.35rem" rounded="full" />
+            </div>
+            <AppSkeleton width="90%" height="0.75rem" />
+            <AppSkeleton width="70%" height="0.75rem" />
+            <div class="flex items-end gap-2 pt-2">
+              <AppSkeleton width="1.25rem" height="1.25rem" />
+              <AppSkeleton width="4.5rem" height="2.25rem" />
+              <AppSkeleton width="3.5rem" height="0.85rem" />
+            </div>
+          </div>
+          <AppSkeleton height="2.85rem" />
+          <div class="space-y-3 pt-1">
+            <div v-for="f in 5" :key="f" class="flex items-center justify-between gap-3">
+              <AppSkeleton width="55%" height="0.7rem" />
+              <AppSkeleton width="1.1rem" height="1.1rem" rounded="full" />
+            </div>
+          </div>
+        </article>
       </div>
 
       <p v-else-if="error" class="home-pricing__state home-pricing__state--error">
@@ -536,6 +561,15 @@ onMounted(async () => {
 
 .home-pricing__state--error {
   color: var(--color-danger, #b91c1c);
+}
+
+.home-pricing__plan--shimmer {
+  pointer-events: none;
+  min-height: 22rem;
+}
+
+.home-pricing__grid--shimmer {
+  margin-top: 0.25rem;
 }
 
 .home-pricing__grid {
