@@ -50,6 +50,7 @@ const partnersLoop = computed(() => [...partners, ...partners])
 
 const platformLinks = [
   { label: 'Établissements & formations', to: '/register' },
+  { label: 'Prix', to: '/#tarifs' },
   { label: 'Droit Ludique', to: '/discover' },
   { label: 'À propos', to: '/' },
 ] as const

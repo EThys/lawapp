@@ -8,7 +8,6 @@ import {
   LogIn,
   UserPlus,
   House,
-  Scale,
   LayoutDashboard,
   History,
   Plus,
@@ -46,15 +45,14 @@ const initials = computed(() => {
 const dashboardLink = computed(() => auth.homePath())
 
 const galaxyLinks = [
-  { to: '/', label: 'LawApp50', match: (p: string) => p === '/' },
+  { to: '/', label: 'LawApp50', match: (p: string) => p === '/' && route.hash !== '#tarifs' },
+  { to: '/#tarifs', label: 'Prix', match: (p: string) => p === '/' && route.hash === '#tarifs' },
   { to: '/discover', label: 'Droit Ludique', match: (p: string) => p.startsWith('/discover') },
 ]
 
+/** Liens desktop uniquement : pas de doublon avec la barre galaxy (LawApp50 / Prix / Droit Ludique). */
 const quickLinks = computed(() => {
-  const items: { to: string; label: string; match: (p: string) => boolean }[] = [
-    { to: '/', label: 'Accueil', match: (p) => p === '/' },
-    { to: '/discover', label: 'Droit Ludique', match: (p) => p.startsWith('/discover') },
-  ]
+  const items: { to: string; label: string; match: (p: string) => boolean }[] = []
 
   if (auth.isCertified) {
     items.push({ to: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin') })
@@ -73,35 +71,12 @@ const quickLinks = computed(() => {
       match: (p) => p.startsWith('/teacher') || p.startsWith('/student'),
     })
   }
-  if (auth.isStudent) {
-    items.push({
-      to: '/student/history',
-      label: 'Mon historique',
-      match: (p) => p.startsWith('/student/history'),
-    })
-  }
-  if (auth.isTeacher) {
-    items.push({
-      to: '/teacher/history',
-      label: 'Suivi & historique',
-      match: (p) => p.startsWith('/teacher/history'),
-    })
-    items.push({
-      to: '/teacher/create',
-      label: 'Nouvelle évaluation',
-      match: (p) => p.startsWith('/teacher/create'),
-    })
-  }
 
   return items
 })
 
+/** Hamburger = compte & actions (les liens publics restent dans la barre galaxy). */
 const menuGroups = computed(() => {
-  const platform = [
-    { to: '/', label: 'Accueil', icon: House },
-    { to: '/discover', label: 'Droit Ludique', icon: Scale },
-  ]
-
   const account: { to: string; label: string; icon: typeof House; danger?: boolean }[] = []
 
   if (auth.isCertified) {
@@ -131,10 +106,7 @@ const menuGroups = computed(() => {
     account.push({ to: '/register', label: "S'inscrire", icon: UserPlus })
   }
 
-  return [
-    { title: 'Plateforme', items: platform },
-    { title: 'Compte', items: account },
-  ]
+  return [{ title: 'Compte', items: account }]
 })
 
 function isNavActive(match: (p: string) => boolean) {
