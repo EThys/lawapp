@@ -14,6 +14,7 @@ import { getPrimaryInstitutionMembership } from '@/utils/platformAccess'
 import {
   ClipboardList,
   ChevronDown,
+  House,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -276,6 +277,15 @@ function logout() {
           </p>
         </div>
       </div>
+      <RouterLink
+        to="/"
+        class="shell-sidebar__logout shell-sidebar__public"
+        title="Retour au site public"
+        @click="emit('closeMobile')"
+      >
+        <House class="w-4 h-4" />
+        <span>Site public</span>
+      </RouterLink>
       <button type="button" class="shell-sidebar__logout" @click="logout">
         <LogOut class="w-4 h-4" />
         <span>Déconnexion</span>

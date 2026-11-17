@@ -256,12 +256,22 @@
   color: white;
   font-size: 0.8125rem;
   font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
   transition: background 0.15s ease;
 }
 
 .shell-sidebar__logout:hover {
   background: rgb(255 255 255 / 0.18);
+}
+
+a.shell-sidebar__public {
+  border-color: rgb(255 255 255 / 0.14);
+  background: transparent;
+}
+
+a.shell-sidebar__public:hover {
+  background: rgb(255 255 255 / 0.12);
 }
 
 /* Rail desktop (icônes seules) */
