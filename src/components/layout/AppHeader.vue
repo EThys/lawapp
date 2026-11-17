@@ -16,7 +16,6 @@ import {
   CreditCard,
   Building2,
 } from '@lucide/vue'
-import gsap from 'gsap'
 import AppLogo from '@/components/brand/AppLogo.vue'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -35,7 +34,7 @@ const menuRef = ref<HTMLElement | null>(null)
 const headerRef = ref<HTMLElement | null>(null)
 const closeBtnRef = ref<HTMLButtonElement | null>(null)
 
-let motionCtx: gsap.Context | null = null
+let motionCtx: { revert: () => void } | null = null
 
 const initials = computed(() => {
   if (!auth.currentUser) return ''
@@ -176,31 +175,35 @@ onMounted(() => {
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!reduce && headerRef.value) {
-    motionCtx = gsap.context(() => {
-      gsap.from('.app-header__galaxy', {
-        yPercent: -100,
-        duration: 0.45,
-        ease: 'power3.out',
-        clearProps: 'transform',
-      })
-      gsap.from('.app-header__main', {
-        y: -14,
-        opacity: 0,
-        duration: 0.5,
-        delay: 0.1,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      })
-      gsap.from('.app-header__quick-link', {
-        y: 8,
-        opacity: 0,
-        duration: 0.35,
-        stagger: 0.045,
-        delay: 0.22,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-      })
-    }, headerRef.value)
+    const el = headerRef.value
+    void import('gsap').then(({ default: gsap }) => {
+      if (!headerRef.value) return
+      motionCtx = gsap.context(() => {
+        gsap.from('.app-header__galaxy', {
+          yPercent: -100,
+          duration: 0.45,
+          ease: 'power3.out',
+          clearProps: 'transform',
+        })
+        gsap.from('.app-header__main', {
+          y: -14,
+          opacity: 0,
+          duration: 0.5,
+          delay: 0.1,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        })
+        gsap.from('.app-header__quick-link', {
+          y: 8,
+          opacity: 0,
+          duration: 0.35,
+          stagger: 0.045,
+          delay: 0.22,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        })
+      }, el)
+    })
   }
 })
 

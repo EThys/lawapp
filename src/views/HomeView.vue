@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppButton from '@/components/ui/AppButton.vue'
-import AppDecorativeBg from '@/components/ui/AppDecorativeBg.vue'
 import HeroGreenPanel from '@/components/home/HeroGreenPanel.vue'
-import HomePricingSection from '@/components/home/HomePricingSection.vue'
 import AppDisclosure from '@/components/ui/AppDisclosure.vue'
+
+const AppDecorativeBg = defineAsyncComponent(() => import('@/components/ui/AppDecorativeBg.vue'))
+const HomePricingSection = defineAsyncComponent(
+  () => import('@/components/home/HomePricingSection.vue'),
+)
 import {
   ArrowRight,
   Shield,
@@ -26,11 +28,26 @@ import {
   ShieldCheck,
 } from '@lucide/vue'
 
-gsap.registerPlugin(ScrollTrigger)
-
 const auth = useAuthStore()
+const route = useRoute()
 const whyRef = ref<HTMLElement | null>(null)
-let whyMotion: gsap.Context | null = null
+const pricingMount = ref(route.hash === '#tarifs')
+const pricingAnchor = ref<HTMLElement | null>(null)
+let whyMotion: { revert: () => void } | null = null
+let pricingObserver: IntersectionObserver | null = null
+
+async function ensurePricingAndScroll(smooth = true) {
+  pricingMount.value = true
+  await nextTick()
+  // Laisse le chunk async + layout se stabiliser avant le scroll.
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+  const el =
+    pricingAnchor.value ||
+    (document.getElementById('tarifs') as HTMLElement | null)
+  el?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+}
 
 /** Bandeau bas de page : inscription / accès selon invité ou compte existant. */
 const homeFooterTeacherCta = computed(() => {
@@ -245,9 +262,41 @@ const faqItems = [
   },
 ]
 
+watch(
+  () => route.hash,
+  (hash) => {
+    if (hash === '#tarifs') void ensurePricingAndScroll(true)
+  },
+)
+
 onMounted(() => {
-  const root = whyRef.value
-  if (root && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (route.hash === '#tarifs') {
+    void ensurePricingAndScroll(false)
+  }
+
+  if (pricingAnchor.value) {
+    pricingObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        pricingMount.value = true
+        pricingObserver?.disconnect()
+        pricingObserver = null
+      },
+      { rootMargin: '280px 0px' },
+    )
+    pricingObserver.observe(pricingAnchor.value)
+  }
+
+  if (!whyRef.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  void (async () => {
+    const root = whyRef.value
+    if (!root) return
+    const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
+      import('gsap'),
+      import('gsap/ScrollTrigger'),
+    ])
+    gsap.registerPlugin(ScrollTrigger)
     whyMotion = gsap.context(() => {
       ScrollTrigger.create({
         trigger: root,
@@ -272,11 +321,12 @@ onMounted(() => {
         },
       })
     }, root)
-  }
-
+  })()
 })
 
 onUnmounted(() => {
+  pricingObserver?.disconnect()
+  pricingObserver = null
   whyMotion?.revert()
 })
 </script>
@@ -285,11 +335,18 @@ onUnmounted(() => {
   <div>
     <section class="hero">
       <div class="hero__media" aria-hidden="true">
-        <img
-          class="hero__media-photo"
-          src="/hero-ucc.png"
-          alt=""
-        />
+        <picture>
+          <source srcset="/hero-ucc.webp" type="image/webp" />
+          <img
+            class="hero__media-photo"
+            src="/hero-ucc.jpg"
+            alt=""
+            width="1000"
+            height="500"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </picture>
         <div class="hero__media-veil" />
       </div>
 
@@ -581,7 +638,14 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <HomePricingSection />
+    <section id="tarifs" ref="pricingAnchor" class="home-pricing-anchor scroll-mt-20">
+      <Suspense v-if="pricingMount">
+        <HomePricingSection />
+        <template #fallback>
+          <div class="home-pricing-fallback" aria-busy="true" aria-label="Chargement des tarifs" />
+        </template>
+      </Suspense>
+    </section>
 
     <section id="faq" class="home-faq scroll-mt-20">
       <div class="home-faq__glow" aria-hidden="true" />
@@ -655,6 +719,25 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.home-pricing-anchor {
+  min-height: 1px;
+}
+
+.home-pricing-fallback {
+  min-height: 22rem;
+  margin: 2rem auto;
+  width: min(72rem, calc(100% - 2rem));
+  border-radius: 1rem;
+  background: linear-gradient(90deg, #eef2f7 0%, #f8fafc 50%, #eef2f7 100%);
+  background-size: 200% 100%;
+  animation: home-pricing-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes home-pricing-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
 .hero {
   position: relative;
   overflow: hidden;
@@ -668,6 +751,10 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
+.hero__media picture {
+  display: contents;
+}
+
 .hero__media-photo {
   position: absolute;
   inset: 0;
@@ -676,8 +763,6 @@ onUnmounted(() => {
   object-fit: cover;
   object-position: center center;
   filter: saturate(0.9) contrast(1.03);
-  animation: hero-ken-burns 24s ease-in-out infinite alternate;
-  will-change: transform;
 }
 
 .hero__media-veil {
@@ -932,7 +1017,6 @@ onUnmounted(() => {
   height: 5rem;
   color: color-mix(in srgb, var(--color-accent) 12%, transparent);
   pointer-events: none;
-  animation: hero-sparkle-spin 18s linear infinite;
 }
 
 .hero__scroll-hint {
@@ -965,11 +1049,6 @@ onUnmounted(() => {
     opacity: 1;
     transform: scale(1);
   }
-}
-
-@keyframes hero-ken-burns {
-  from { transform: scale(1); }
-  to { transform: scale(1.06); }
 }
 
 @keyframes hero-sparkle-spin {

@@ -495,7 +495,22 @@ const router = createRouter({
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition
     if (to.hash) {
-      return { el: to.hash, behavior: 'smooth' }
+      // Laisse HomeView monter la section async (#tarifs) avant le scroll.
+      return new Promise((resolve) => {
+        const tryScroll = (attempt = 0) => {
+          const el = document.querySelector(to.hash)
+          if (el) {
+            resolve({ el: to.hash, behavior: 'smooth' })
+            return
+          }
+          if (attempt >= 20) {
+            resolve({ top: 0 })
+            return
+          }
+          window.setTimeout(() => tryScroll(attempt + 1), 50)
+        }
+        tryScroll()
+      })
     }
     return { top: 0, behavior: 'smooth' }
   },

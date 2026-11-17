@@ -75,6 +75,17 @@ const showPublicChrome = computed(
 
 async function syncApiData() {
   if (!isApiEnabled() || !auth.isAuthenticated) return
+  // Ne pas synchroniser les données workspace sur les pages publiques (accueil, etc.).
+  const path = route.path
+  const onWorkspace =
+    path.startsWith('/teacher') ||
+    path.startsWith('/student') ||
+    path.startsWith('/admin') ||
+    path.startsWith('/institution') ||
+    path.startsWith('/quiz') ||
+    path.startsWith('/account')
+  if (!onWorkspace) return
+
   const workspace = auth.activeWorkspace
   if (auth.isCertified || workspace === 'teacher') {
     await evalStore.syncFromApi()
@@ -104,6 +115,13 @@ watch(
   () => auth.activeWorkspace,
   (ws, prev) => {
     if (ws && ws !== prev && auth.isAuthenticated) void syncApiData()
+  },
+)
+
+watch(
+  () => route.path,
+  (path, prev) => {
+    if (path !== prev && auth.isAuthenticated) void syncApiData()
   },
 )
 </script>

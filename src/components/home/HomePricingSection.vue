@@ -206,7 +206,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section id="tarifs" class="home-pricing scroll-mt-20" aria-labelledby="home-pricing-title">
+  <section class="home-pricing" aria-labelledby="home-pricing-title">
     <div class="home-pricing__shell">
       <header v-reveal class="home-pricing__head">
         <p class="home-pricing__kicker">Tarifs</p>
