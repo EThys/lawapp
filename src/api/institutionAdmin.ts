@@ -35,17 +35,17 @@ export async function listAffiliationRequests(
 
 function asQueueItems(raw: unknown, forcedType?: AffiliationRequestKind): AffiliationQueueItem[] {
   if (!Array.isArray(raw)) return []
-  return raw
-    .map((item) => {
-      if (!item || typeof item !== 'object') return null
-      const row = item as AffiliationQueueItem
-      if (typeof row.id !== 'number') return null
-      return {
-        ...row,
-        type: row.type ?? forcedType,
-      }
+  const out: AffiliationQueueItem[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as AffiliationQueueItem
+    if (typeof row.id !== 'number') continue
+    out.push({
+      ...row,
+      type: row.type ?? forcedType,
     })
-    .filter((x): x is AffiliationQueueItem => x != null)
+  }
+  return out
 }
 
 function parseQueuePayload(data: unknown): AffiliationQueueItem[] {
