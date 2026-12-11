@@ -127,7 +127,7 @@ async function createClassroom() {
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div class="max-w-5xl mx-auto min-w-0 px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
     <RouterLink
       to="/teacher"
       class="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink mb-8 transition-colors"
@@ -139,19 +139,19 @@ async function createClassroom() {
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
       <div>
         <p class="label-caps mb-2">Enseignant</p>
-        <h1 class="font-display text-3xl text-ink tracking-tight">Mes salles</h1>
+        <h1 class="font-display text-2xl sm:text-3xl text-ink tracking-tight">Mes salles</h1>
         <p class="mt-1 text-sm text-ink-muted">
           Salles universitaires ou <strong class="font-medium text-ink">formations</strong> (lien privé, hors catalogue public).
         </p>
       </div>
-      <AppButton size="sm" @click="showCreate = !showCreate">
+      <AppButton size="sm" class="w-full sm:w-auto min-h-11" @click="showCreate = !showCreate">
         <Plus class="w-4 h-4" />
         {{ showCreate ? 'Masquer' : 'Créer une salle' }}
       </AppButton>
     </div>
 
     <AppCard v-if="showCreate" class="mb-8" title="Nouvelle salle" subtitle="Création" :hover="false">
-      <div class="space-y-4 max-w-md">
+      <div class="space-y-4 max-w-lg">
         <div>
           <p class="text-xs text-ink-muted mb-2">Type de salle</p>
           <AppChoicePills v-model="roomKind" :options="roomKindOptions" />
@@ -179,7 +179,7 @@ async function createClassroom() {
           {{ error }}
         </div>
 
-        <AppButton :loading="creating || classroomStore.loading" @click="createClassroom">
+        <AppButton class="w-full sm:w-auto min-h-11" :loading="creating || classroomStore.loading" @click="createClassroom">
           <Users class="w-4 h-4" />
           Créer la salle
         </AppButton>

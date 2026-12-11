@@ -558,7 +558,7 @@ function removeStudent(studentUserId: string) {
     </RouterLink>
   </div>
 
-  <div v-else-if="course" class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div v-else-if="course" class="max-w-5xl mx-auto min-w-0 px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
     <RouterLink
       to="/teacher/courses"
       class="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink mb-6 transition-colors"
@@ -570,13 +570,13 @@ function removeStudent(studentUserId: string) {
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
       <div>
         <p class="label-caps mb-2">Ma salle</p>
-        <h1 class="font-display text-3xl text-ink">{{ course.name }}</h1>
+        <h1 class="font-display text-2xl sm:text-3xl text-ink break-words">{{ course.name }}</h1>
         <p class="text-sm text-ink-muted mt-1">
           {{ course.subject }} · {{ enrolledStudents.length }} étudiant(s)
         </p>
       </div>
-      <RouterLink to="/teacher/courses?create=1">
-        <AppButton size="sm" variant="outline">
+      <RouterLink to="/teacher/courses?create=1" class="block sm:inline-block">
+        <AppButton size="sm" variant="outline" class="w-full sm:w-auto min-h-11">
           <Plus class="w-4 h-4" />
           Créer une salle
         </AppButton>
@@ -609,7 +609,7 @@ function removeStudent(studentUserId: string) {
       <AppCard title="Lien classe" subtitle="Code étudiants" :hover="false" padding="sm">
         <div class="flex flex-wrap items-center gap-2">
           <span
-            class="inline-flex items-center px-2.5 py-1.5 bg-accent-light border border-accent/20 font-mono text-sm font-semibold text-accent tracking-wider"
+            class="inline-flex items-center max-w-full px-2.5 py-1.5 bg-accent-light border border-accent/20 font-mono text-sm font-semibold text-accent tracking-wider break-all"
           >
             {{ course.enrollmentCode }}
           </span>
