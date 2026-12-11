@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import Fuse from 'fuse.js'
 import { ChevronDown, Search } from '@lucide/vue'
@@ -51,6 +51,8 @@ const emit = defineEmits<{
 }>()
 
 const open = ref(false)
+/** Liste complète tant que l’utilisateur n’a pas modifié le texte déjà affiché. */
+const browsing = ref(false)
 const highlight = ref(0)
 const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
@@ -79,8 +81,21 @@ const filtered = computed(() => {
   const q = props.modelValue.trim()
   const cap = resultCap.value
   if (props.typeToSearch && !q) return []
+  if (browsing.value && !props.typeToSearch) {
+    const selectedId = props.selectedValue
+    const selected = selectedId
+      ? props.items.filter((item) => item.value === selectedId)
+      : []
+    const rest = props.items.filter((item) => item.value !== selectedId)
+    return [...selected, ...rest].slice(0, cap)
+  }
   if (!q) return props.items.slice(0, cap)
   return fuse.value.search(q).slice(0, cap).map((r) => r.item)
+})
+
+const moreCount = computed(() => {
+  if (!browsing.value || props.typeToSearch) return 0
+  return Math.max(0, props.items.length - filtered.value.length)
 })
 
 const showTypeHint = computed(
@@ -110,6 +125,7 @@ watch(filtered, () => {
 })
 
 function onInput(e: Event) {
+  browsing.value = false
   const value = (e.target as HTMLInputElement).value
   emit('update:modelValue', value)
   emit('update:selectedValue', null)
@@ -124,19 +140,31 @@ function selectItem(item: SuggestItem) {
   inputRef.value?.blur()
 }
 
+function showBrowseList() {
+  browsing.value = true
+  open.value = true
+  nextTick(() => {
+    if (!props.typeToSearch) inputRef.value?.select()
+  })
+}
+
 function toggleList() {
   if (props.disabled) return
   if (props.typeToSearch && !props.modelValue.trim()) {
     inputRef.value?.focus()
+    open.value = true
+    return
+  }
+  if (open.value) {
     open.value = false
     return
   }
-  open.value = !open.value
-  if (open.value) inputRef.value?.focus()
+  inputRef.value?.focus()
+  showBrowseList()
 }
 
 function onFocus() {
-  open.value = true
+  showBrowseList()
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -146,7 +174,7 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
   if (!open.value && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-    open.value = true
+    showBrowseList()
     return
   }
   if (e.key === 'ArrowDown') {
@@ -256,6 +284,9 @@ function onKeydown(e: KeyboardEvent) {
         @mousedown.prevent="createTyped"
       >
         {{ createLabel }} « {{ modelValue.trim() }} »
+      </li>
+      <li v-if="moreCount > 0" class="px-3 py-2 text-xs text-ink-faint border-t border-line">
+        Tapez pour filtrer
       </li>
       </ul>
     </template>
