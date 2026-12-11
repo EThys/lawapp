@@ -14,6 +14,7 @@ import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppShimmerDetail from '@/components/loading/AppShimmerDetail.vue'
+import AppShimmerList from '@/components/loading/AppShimmerList.vue'
 import { EVALUATION_TYPE_LABELS } from '@/types'
 import {
   formatDate,
@@ -57,7 +58,7 @@ const auth = useAuthStore()
 const courseStore = useCourseStore()
 
 const evaluationId = computed(() => route.params.id as string)
-const loadingDetail = ref(false)
+const loadingDetail = ref(isApiEnabled())
 const loadingSubmissions = ref(false)
 const loadError = ref('')
 
@@ -102,6 +103,7 @@ async function loadEvaluationDetail() {
     return
   }
 
+  loadingDetail.value = false
   if (!store.getById(id) && !store.getByCode(id)) {
     loadError.value = 'Évaluation introuvable.'
   }
@@ -406,7 +408,7 @@ watch(
     <RouterLink to="/teacher" class="text-sm text-accent hover:underline">Retour au tableau de bord</RouterLink>
   </div>
 
-  <div v-else-if="evaluation" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div v-else-if="evaluation" class="max-w-6xl mx-auto min-w-0 px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
     <RouterLink
       to="/teacher"
       class="inline-flex items-center gap-2 text-sm text-surface-500 hover:text-surface-800 mb-6 transition-colors"
@@ -433,7 +435,7 @@ watch(
     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 mb-8">
       <div>
         <div class="flex items-center gap-2 flex-wrap mb-2">
-          <h1 class="text-3xl font-semibold text-surface-900">{{ evaluation.title }}</h1>
+          <h1 class="text-2xl sm:text-3xl font-semibold text-surface-900 break-words">{{ evaluation.title }}</h1>
           <AppBadge variant="brand">{{ EVALUATION_TYPE_LABELS[evaluation.type] }}</AppBadge>
           <AppBadge :variant="evaluation.status === 'active' ? 'success' : evaluation.status === 'closed' ? 'danger' : 'muted'">
             {{ evaluationStatusDisplay(evaluation) }}
@@ -470,27 +472,27 @@ watch(
         <p v-if="evaluation.description" class="text-surface-600 mt-2">{{ evaluation.description }}</p>
       </div>
 
-      <div class="flex flex-wrap gap-2">
-        <RouterLink :to="`/teacher/evaluation/${evaluation.id}/edit`">
-          <AppButton variant="outline" size="sm">
+      <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <RouterLink :to="`/teacher/evaluation/${evaluation.id}/edit`" class="block">
+          <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11">
             <Edit class="w-4 h-4" />
             Modifier
           </AppButton>
         </RouterLink>
-        <AppButton variant="outline" size="sm" @click="toggleStatus">
+        <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="toggleStatus">
           <Play v-if="evaluation.status !== 'active'" class="w-4 h-4" />
           <Pause v-else class="w-4 h-4" />
           {{ evaluation.status === 'active' ? 'Fermer' : 'Activer' }}
         </AppButton>
-        <AppButton variant="outline" size="sm" @click="exportResultsExcel">
+        <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="exportResultsExcel">
           <Download class="w-4 h-4" />
           Export XLS
         </AppButton>
-        <AppButton variant="outline" size="sm" @click="exportResultsPdf">
+        <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="exportResultsPdf">
           <Download class="w-4 h-4" />
           Export PDF
         </AppButton>
-        <AppButton variant="outline" size="sm" @click="scrollToSubmissions">
+        <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11 col-span-2 sm:col-span-1" @click="scrollToSubmissions">
           <Users class="w-4 h-4" />
           Soumissions ({{ sessions.length }})
         </AppButton>
@@ -520,7 +522,7 @@ watch(
             Aucune salle de classe requise.
           </template>
         </p>
-        <AppButton :disabled="sharing" @click="publishOrShare">
+        <AppButton class="w-full sm:w-auto min-h-11" :disabled="sharing" @click="publishOrShare">
           <Share2 class="w-4 h-4" />
           {{ sharing ? 'Génération…' : evaluation.courseId ? 'Partager à ma salle' : 'Générer le code d\'accès' }}
         </AppButton>
@@ -539,9 +541,9 @@ watch(
         <div class="grid lg:grid-cols-2 gap-6">
           <div class="p-4 border border-line bg-paper-warm">
             <p class="text-xs text-ink-muted uppercase tracking-wide mb-2">Code d'accès</p>
-            <div class="flex items-center gap-4">
-              <span class="text-3xl font-mono font-bold text-accent tracking-widest">{{ evaluation.code }}</span>
-              <AppButton variant="outline" size="sm" @click="copyCode">
+            <div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <span class="text-2xl sm:text-3xl font-mono font-bold text-accent tracking-widest break-all">{{ evaluation.code }}</span>
+              <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="copyCode">
                 <Check v-if="copied" class="w-4 h-4 text-success" />
                 <Copy v-else class="w-4 h-4" />
                 Copier
@@ -551,11 +553,11 @@ watch(
 
           <div class="p-4 border border-line bg-paper-warm">
             <p class="text-xs text-ink-muted uppercase tracking-wide mb-2">Lien direct</p>
-            <div class="flex items-center gap-3">
-              <code class="flex-1 text-sm bg-white px-3 py-2 border border-line truncate text-ink-muted">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
+              <code class="flex-1 min-w-0 text-sm bg-white px-3 py-2 border border-line truncate text-ink-muted">
                 {{ getEvalShareUrl(evaluation.code) }}
               </code>
-              <AppButton variant="outline" size="sm" @click="copyLink">
+              <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="copyLink">
                 <Check v-if="copiedLink" class="w-4 h-4 text-success" />
                 <Copy v-else class="w-4 h-4" />
               </AppButton>
@@ -736,9 +738,7 @@ watch(
         />
       </div>
 
-      <div v-if="loadingSubmissions" class="text-center py-8 text-surface-500 text-sm">
-        Chargement des soumissions…
-      </div>
+      <AppShimmerList v-if="loadingSubmissions" variant="eval" :count="4" />
       <div v-else-if="sessions.length === 0" class="text-center py-8 text-surface-500">
         Aucune soumission pour le moment.
       </div>
@@ -746,7 +746,37 @@ watch(
         Aucun résultat pour « {{ submissionSearch }} ».
       </div>
 
-      <div v-else class="overflow-x-auto -mx-6">
+      <div v-else class="sm:hidden space-y-2">
+        <button
+          v-for="session in filteredSessions"
+          :key="session.id"
+          type="button"
+          class="w-full text-left p-3 border border-line bg-white active:bg-paper-warm"
+          @click="router.push(`/teacher/session/${session.id}`)"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <p class="font-medium text-ink break-words">
+              {{ session.studentLastName }} {{ session.studentFirstName }}
+            </p>
+            <AppBadge :variant="statusVariant(session.status)">
+              {{ statusLabel(session.status) }}
+            </AppBadge>
+          </div>
+          <p class="mt-1 text-xs text-ink-muted break-all">{{ session.studentId }}</p>
+          <p class="mt-2 text-sm text-ink">
+            <template v-if="session.score !== undefined">
+              {{ session.score }}<template v-if="session.maxScore != null">/{{ session.maxScore }}</template>
+            </template>
+            <template v-else-if="session.scoreQcm != null">QCM {{ session.scoreQcm }}</template>
+            <template v-else>Note en attente</template>
+            <span v-if="session.violations.length" class="text-danger"> · {{ session.violations.length }} alerte(s)</span>
+          </p>
+          <p class="mt-1 text-xs text-ink-faint">
+            {{ session.submittedAt ? formatDate(session.submittedAt) : formatDate(session.startedAt) }}
+          </p>
+        </button>
+      </div>
+      <div class="hidden sm:block overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-surface-200 text-left text-surface-500">

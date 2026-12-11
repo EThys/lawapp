@@ -705,20 +705,20 @@ const liveManualTotal = computed(() =>
       </AppCard>
 
       <div class="sd-bar">
-        <p class="text-xs text-ink-muted hidden sm:block">
+        <p class="text-xs text-ink-muted hidden sm:block min-w-0">
           {{
             isApiEnabled()
               ? 'Seules les questions ouvertes et les cas pratiques sont notés ici'
               : 'Enregistrement local'
           }}
         </p>
-        <div class="flex flex-wrap gap-2">
-          <AppButton :disabled="saving" :loading="saving" @click="saveCorrection">
+        <div class="flex flex-col sm:flex-row flex-wrap gap-2 w-full sm:w-auto">
+          <AppButton class="w-full sm:w-auto min-h-11" :disabled="saving" :loading="saving" @click="saveCorrection">
             <Save class="w-4 h-4" />
             Enregistrer les notes
           </AppButton>
-          <RouterLink :to="evalLink">
-            <AppButton variant="outline">Voir l’évaluation</AppButton>
+          <RouterLink :to="evalLink" class="block sm:inline-block">
+            <AppButton variant="outline" class="w-full sm:w-auto min-h-11">Voir l’évaluation</AppButton>
           </RouterLink>
         </div>
       </div>
@@ -746,8 +746,14 @@ const liveManualTotal = computed(() =>
 }
 
 .sd-hero__score {
-  text-align: right;
+  text-align: left;
   flex-shrink: 0;
+}
+
+@media (min-width: 700px) {
+  .sd-hero__score {
+    text-align: right;
+  }
 }
 
 .sd-hero__number {
@@ -783,6 +789,7 @@ const liveManualTotal = computed(() =>
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--color-ink);
+  overflow-wrap: anywhere;
 }
 
 .sd-stat__label {
@@ -801,14 +808,23 @@ const liveManualTotal = computed(() =>
 .sd-tab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  min-height: 2.35rem;
-  padding: 0 0.85rem;
+  flex: 1 1 calc(33% - 0.4rem);
+  min-height: 2.75rem;
+  padding: 0 0.65rem;
   border: 1px solid var(--color-line);
   background: white;
   color: var(--color-ink-muted);
   font-size: 0.8125rem;
   cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .sd-tab {
+    flex: 0 0 auto;
+    padding: 0 0.85rem;
+  }
 }
 
 .sd-tab--on {
@@ -853,12 +869,21 @@ const liveManualTotal = computed(() =>
   bottom: 0;
   z-index: 10;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   gap: 0.75rem;
   margin-top: 1.25rem;
-  padding: 0.75rem 0;
-  background: color-mix(in srgb, var(--color-paper) 88%, white);
+  padding: 0.75rem 0 max(0.75rem, env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--color-paper) 92%, white);
   border-top: 1px solid var(--color-line);
+}
+
+@media (min-width: 640px) {
+  .sd-bar {
+    flex-direction: row;
+    align-items: center;
+    padding-bottom: 0.75rem;
+  }
 }
 </style>
