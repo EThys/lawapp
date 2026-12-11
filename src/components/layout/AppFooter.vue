@@ -178,9 +178,9 @@ const playStoreUrl =
               aria-label="Télécharger sur Google Play"
             >
               <img
-                src="/footer-badge-google-play.svg"
+                src="/footer-badge-google-play.png"
                 alt="Disponible sur Google Play"
-                width="140"
+                width="141"
                 height="42"
                 loading="lazy"
               />
