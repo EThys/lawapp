@@ -82,18 +82,12 @@ function formatPrice(usd?: number) {
   return String(usd)
 }
 
-function planBlurb(offer: OfferView, index: number, total: number) {
+function planBlurb(offer: OfferView, _index: number, _total: number) {
   if (offer.description?.trim()) return offer.description.trim()
   if (audience.value === 'TEACHER') {
-    if (total <= 1) return 'Pour concevoir, diffuser et suivre vos épreuves en ligne.'
-    if (index === 0) return 'Idéal pour démarrer vos évaluations en ligne.'
-    if (index === total - 1) return 'Pour les équipes et volumes importants.'
-    return 'Le meilleur équilibre pour une pratique régulière.'
+    return 'Accès complet : créer, diffuser et suivre vos épreuves. Seule la durée (donc le tarif) change.'
   }
-  if (total <= 1) return 'Pour passer vos épreuves et suivre vos résultats.'
-  if (index === 0) return 'Pour rejoindre vos premières sessions.'
-  if (index === total - 1) return 'Accès prolongé et suivi complet.'
-  return 'Pour un semestre ou une année d’évaluations.'
+  return 'Accès complet : sessions, Droit Ludique et quiz inclus. Seule la durée (donc le tarif) change.'
 }
 
 function isFeatured(offer: OfferView, list: OfferView[]) {
@@ -102,32 +96,30 @@ function isFeatured(offer: OfferView, list: OfferView[]) {
   return mid?.id === offer.id
 }
 
-function featureRows(_offer: OfferView, index: number, list: OfferView[]): FeatureRow[] {
-  const tier = list.length <= 1 ? 2 : index
-  const top = list.length - 1
+/** Tous les packs donnent le même accès ; seule la durée / le prix diffère.
+ *  Le plan à 40 $ n’inclut pas le support prioritaire. */
+function featureRows(offer: OfferView, _index: number, _list: OfferView[]): FeatureRow[] {
+  const rows: FeatureRow[] =
+    audience.value === 'TEACHER'
+      ? [
+          { label: 'Évaluations actives', value: 'Illimité' },
+          { label: 'Diffusion par code', value: true },
+          { label: 'Suivi & correction', value: true },
+          { label: 'Analytics détaillés', value: true },
+          { label: 'Exports des résultats', value: true },
+        ]
+      : [
+          { label: 'Sessions accessibles', value: 'Illimité' },
+          { label: 'Historique des passages', value: true },
+          { label: 'Résultats détaillés', value: true },
+          { label: 'Droit Ludique & quiz', value: true },
+          { label: 'Rappels & calendrier', value: true },
+        ]
 
-  if (audience.value === 'TEACHER') {
-    return [
-      {
-        label: 'Évaluations actives',
-        value: tier === 0 ? '5' : tier >= top && list.length > 2 ? 'Illimité' : '30',
-      },
-      { label: 'Diffusion par code', value: true },
-      { label: 'Suivi & correction', value: true },
-      { label: 'Analytics détaillés', value: tier >= 1 },
-      { label: 'Exports des résultats', value: tier >= 1 },
-      { label: 'Support prioritaire', value: tier >= top && list.length > 1 },
-    ]
+  if (Number(offer.priceUsd) !== 40) {
+    rows.push({ label: 'Support prioritaire', value: true })
   }
-
-  return [
-    { label: 'Sessions accessibles', value: 'Illimité' },
-    { label: 'Historique des passages', value: true },
-    { label: 'Résultats détaillés', value: true },
-    { label: 'Droit Ludique & quiz', value: tier >= 1 },
-    { label: 'Rappels & calendrier', value: tier >= 1 },
-    { label: 'Support prioritaire', value: tier >= top && list.length > 1 },
-  ]
+  return rows
 }
 
 async function loadOffers() {
