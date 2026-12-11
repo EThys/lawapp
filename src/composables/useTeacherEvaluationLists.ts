@@ -1,9 +1,8 @@
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useEvaluationStore } from '@/stores/evaluations'
 import { isApiEnabled } from '@/config/features'
-import { useServerShimmer } from '@/composables/useServerShimmer'
 import { EVALUATION_TYPE_LABELS, SESSION_STATUS_LABELS, type EvaluationStatus } from '@/types'
 import { formatDate, formatDateOnly, formatMinutes } from '@/utils/helpers'
 import { submissionSessionId } from '@/utils/evaluationApiMapper'
@@ -14,7 +13,10 @@ export function useTeacherEvaluationLists() {
   const auth = useAuthStore()
   const router = useRouter()
 
-  const { showShimmer } = useServerShimmer(computed(() => store.apiLoading))
+  const awaitingSync = ref(isApiEnabled())
+  const showShimmer = computed(
+    () => isApiEnabled() && (awaitingSync.value || store.apiLoading),
+  )
 
   const myEvaluations = computed(() =>
     auth.currentUser ? store.getTeacherEvaluationsSorted(auth.currentUser.id) : [],
@@ -127,9 +129,13 @@ export function useTeacherEvaluationLists() {
   }
 
   onMounted(() => {
-    if (!isApiEnabled()) return
-    void store.syncFromApi()
-    void store.syncAllTeacherSubmissions()
+    if (!isApiEnabled()) {
+      awaitingSync.value = false
+      return
+    }
+    void store.syncFromApi().finally(() => {
+      awaitingSync.value = false
+    })
   })
 
   return {

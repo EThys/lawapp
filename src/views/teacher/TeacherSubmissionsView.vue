@@ -22,7 +22,7 @@ const {
       <div>
         <p class="label-caps mb-2">Espace enseignant</p>
         <h1 class="font-display text-3xl text-ink tracking-tight">Soumissions</h1>
-        <p class="mt-1 text-sm text-ink-muted">
+        <p v-if="!showShimmer" class="mt-1 text-sm text-ink-muted">
           {{ sessionTableRows.length }} copie(s) · cliquez une ligne pour voir et noter.
         </p>
       </div>

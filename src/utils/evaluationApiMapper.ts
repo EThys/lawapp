@@ -177,9 +177,11 @@ export function mapApiEvaluationToLocal(
     type: 'interro' as EvaluationType,
     status: inferStatus(api.startDate, api.endDate),
     durationMinutes:
-      api.compteur != null && api.compteur > 0
-        ? api.compteur
-        : durationFromDates(api.startDate, api.endDate),
+      api.compteur === 0
+        ? 0
+        : api.compteur != null && api.compteur > 0
+          ? api.compteur
+          : durationFromDates(api.startDate, api.endDate),
     questions,
     antiCheat: api.anticheat ? fromAnticheat.antiCheat : { ...DEFAULT_ANTI_CHEAT },
     settings: {
@@ -263,6 +265,7 @@ export function resolveEvaluationDurationMinutes(ev: {
   compteur?: number
   durationMinutes?: number
 }): number | null {
+  if (ev.compteur === 0) return null
   if (ev.compteur != null && ev.compteur > 0) return ev.compteur
   const d = Number(ev.durationMinutes)
   if (!Number.isFinite(d) || d <= 0) return null
@@ -502,13 +505,21 @@ function toApiQuestionOption(
 function dedupeQuestionOptions(
   options: { option: string; goal: boolean; isGoal: boolean }[],
 ): { option: string; goal: boolean; isGoal: boolean }[] {
-  const seen = new Set<string>()
+  const byKey = new Map<string, { option: string; goal: boolean; isGoal: boolean }>()
   const result: { option: string; goal: boolean; isGoal: boolean }[] = []
   for (const o of options) {
     const key = o.option.trim().toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    result.push(o)
+    const prev = byKey.get(key)
+    if (!prev) {
+      byKey.set(key, o)
+      result.push(o)
+      continue
+    }
+    if (o.goal || o.isGoal) {
+      prev.goal = true
+      prev.isGoal = true
+      prev.option = o.option.trim()
+    }
   }
   return result
 }
@@ -537,11 +548,7 @@ export function validateEvaluationPayloadForApi(data: {
     if (!q.text.trim()) continue
     if (q.type === 'qcm' && q.options?.length) {
       const labels = q.options.filter((o) => o.text.trim()).map((o) => o.text.trim().toLowerCase())
-      const dup = labels.find((l, i) => labels.indexOf(l) !== i)
-      if (dup) {
-        errors.push(`QCM « ${q.text.trim().slice(0, 40)} » : deux réponses identiques (« ${dup} »).`)
-      }
-      if (labels.length < 2) {
+      if (new Set(labels).size < 2) {
         errors.push(`QCM « ${q.text.trim().slice(0, 40)} » : au moins 2 réponses distinctes.`)
       }
     }

@@ -27,7 +27,7 @@ const {
         <div>
           <p class="label-caps mb-2">Espace enseignant</p>
           <h1 class="font-display text-3xl text-ink tracking-tight">Évaluations</h1>
-          <p class="mt-1 text-sm text-ink-muted">
+          <p v-if="!showShimmer" class="mt-1 text-sm text-ink-muted">
             {{ myEvaluations.length }} évaluation(s) · ouvrez une fiche pour corriger ou partager.
           </p>
         </div>

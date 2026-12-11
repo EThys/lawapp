@@ -15,6 +15,8 @@ import type { AttendanceListType } from '@/utils/attendanceTable'
 import type { ExamSession, SessionStatus } from '@/types'
 import { SESSION_STATUS_LABELS, VIOLATION_TYPE_LABELS } from '@/types'
 import { formatDate } from '@/utils/helpers'
+import { isApiEnabled } from '@/config/features'
+import AppShimmerList from '@/components/loading/AppShimmerList.vue'
 import { downloadExcel, downloadPdf } from '@/utils/exportReports'
 import {
   ArrowLeft,
@@ -49,12 +51,25 @@ watch(activeTab, (tab) => {
   router.replace({ query: { ...route.query, tab } })
 })
 
+const historyLoading = ref(isApiEnabled())
+
 onMounted(() => {
   const sessionId = route.query.session
   if (typeof sessionId === 'string' && sessionId) {
     void router.replace(`/teacher/session/${sessionId}`)
   }
+  if (!isApiEnabled()) {
+    historyLoading.value = false
+    return
+  }
+  void evalStore.syncFromApi().finally(() => {
+    historyLoading.value = false
+  })
 })
+
+const sessionsLoading = computed(
+  () => isApiEnabled() && (historyLoading.value || evalStore.apiLoading),
+)
 
 const teacherId = computed(() => auth.currentUser?.id ?? '')
 
@@ -282,7 +297,7 @@ function exportPdf() {
           class="text-xs tabular-nums px-1.5 py-0.5 rounded-full"
           :class="activeTab === tab.id ? 'bg-white/20' : 'bg-paper-warm'"
         >
-          {{ counts[tab.id as keyof typeof counts] }}
+          {{ sessionsLoading ? '…' : counts[tab.id as keyof typeof counts] }}
         </span>
       </button>
     </div>
@@ -296,7 +311,9 @@ function exportPdf() {
         search-placeholder="Rechercher un étudiant ou une évaluation…"
       />
 
+      <AppShimmerList v-if="sessionsLoading" variant="eval" :count="5" />
       <AppCard
+        v-else
         :title="tabs.find((t) => t.id === activeTab)?.label ?? 'Sessions'"
         :subtitle="`${filteredSessions.length} entrée(s)`"
       >

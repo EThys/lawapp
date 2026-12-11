@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { computed, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 
 import { RouterLink } from 'vue-router'
 
@@ -45,10 +45,6 @@ import { getGroupShareUrl } from '@/utils/access'
 
 import { ClipboardList, Clock, Users, Copy, Check, Radio, Link, Share2, ShieldAlert, CheckCircle, CalendarCheck, Plus } from '@lucide/vue'
 
-import { ref } from 'vue'
-
-
-
 const store = useEvaluationStore()
 
 const auth = useAuthStore()
@@ -77,14 +73,21 @@ const showClassroomSection = ref(false)
 const presenceCourseFilter = ref('all')
 
 const teacherId = computed(() => auth.currentUser?.id ?? '')
+const statsLoading = ref(isApiEnabled())
 
 onMounted(() => {
   if (isApiEnabled()) void teacherStore.loadMyProfile()
-  if (isApiEnabled()) void store.syncFromApi()
+  if (isApiEnabled()) {
+    void store.syncFromApi().finally(() => {
+      statsLoading.value = false
+    })
+  }
   if (isApiEnabled()) void classroomStore.syncMine()
 })
 
-const { showShimmer: evaluationsShimmer } = useServerShimmer(computed(() => store.apiLoading))
+const { showShimmer: evaluationsShimmer } = useServerShimmer(
+  computed(() => statsLoading.value || store.apiLoading),
+)
 
 const teacherAttendanceRecords = computed(() =>
   teacherId.value ? courseStore.getAttendanceHistoryForTeacher(teacherId.value) : []
@@ -139,9 +142,9 @@ const stats = computed(() => {
 
   const evals = myEvaluations.value
 
-  const evalIds = new Set(evals.map((e) => e.id))
-
-  const sessions = store.sessions.filter((s) => evalIds.has(s.evaluationId))
+  const sessions = auth.currentUser
+    ? store.getSessionsForTeacher(auth.currentUser.id)
+    : []
 
   return {
 
@@ -348,7 +351,8 @@ function shareClassLink() {
 
     >
 
-      <div class="dashboard-tiles dashboard-tiles--4 mb-5">
+      <AppShimmerStats v-if="evaluationsShimmer" :count="4" :columns="4" />
+      <div v-else class="dashboard-tiles dashboard-tiles--4 mb-5">
         <DashboardTile
           to="/teacher/evaluations"
           caption="Évaluations"

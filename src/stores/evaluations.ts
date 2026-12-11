@@ -39,6 +39,7 @@ import {
   mapSubmissionDetailToSession,
   mergeSubmissionMaxScore,
   isEvaluationOwnedByTeacher,
+  API_TEACHER_PLACEHOLDER_ID,
   parseSubmissionSessionId,
   submissionSessionId,
   matchSubmissionSummary,
@@ -97,6 +98,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
   const sessions = ref<ExamSession[]>(normalizeSessions(loadFromStorage(SESSIONS_KEY, [])))
   const apiLoading = ref(false)
   const apiError = ref<string | null>(null)
+  let teacherSyncTask: Promise<void> | null = null
   const answerableFromApi = ref<EvaluationAnswerableSummary[]>([])
   const forMeFromApi = ref<EvaluationAnswerableSummary[]>([])
 
@@ -256,13 +258,33 @@ export const useEvaluationStore = defineStore('evaluations', () => {
       if (idx >= 0) {
         const prev = evaluations.value[idx]
         const fromPassage = isPassageEvaluationShape(item)
+        const ownedId = prev.createdByUserId || item.createdByUserId
+        const teacherFromApi = item.teacherId !== API_TEACHER_PLACEHOLDER_ID
         evaluations.value[idx] = {
-          ...item,
           ...prev,
+          ...item,
+          id: prev.id,
+          createdAt: prev.createdAt || item.createdAt,
+          type: prev.type || item.type,
+          subject:
+            prev.subject && prev.subject !== 'Général' ? prev.subject : item.subject || prev.subject,
           questions: item.questions.length ? item.questions : prev.questions,
-          teacherId: prev.createdByUserId ? prev.teacherId : item.teacherId,
-          teacherName: prev.createdByUserId ? prev.teacherName : item.teacherName,
-          createdByUserId: prev.createdByUserId,
+          teacherId: teacherFromApi ? item.teacherId : ownedId ? prev.teacherId : item.teacherId,
+          teacherName: teacherFromApi
+            ? item.teacherName
+            : ownedId
+              ? prev.teacherName
+              : item.teacherName,
+          createdByUserId: ownedId,
+          courseId: prev.courseId ?? item.courseId,
+          requireEnrollment: prev.requireEnrollment,
+          presentOnly: prev.presentOnly,
+          sessionDate: prev.sessionDate,
+          sharedToClassAt: prev.sharedToClassAt,
+          correctionPdfName: prev.correctionPdfName,
+          correctionPdfData: prev.correctionPdfData,
+          correctionPublished: prev.correctionPublished,
+          correctionPublishedAt: prev.correctionPublishedAt,
           antiCheat: fromPassage ? item.antiCheat : prev.antiCheat,
           settings: fromPassage
             ? {
@@ -282,7 +304,6 @@ export const useEvaluationStore = defineStore('evaluations', () => {
           durationMinutes: fromPassage
             ? item.durationMinutes
             : (item.compteur ?? item.durationMinutes ?? prev.durationMinutes),
-          courseId: prev.courseId ?? item.courseId,
           fileContent: item.fileContent ?? prev.fileContent,
           compteur: item.compteur ?? prev.compteur,
         }
@@ -293,21 +314,45 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     persistEvaluations()
   }
 
-  /** Enseignant : rafraîchit uniquement ses épreuves (pas le catalogue public global). */
+  /** Enseignant : charge ses épreuves (GET private/evaluations/mine), puis leurs soumissions. */
   async function syncFromApi(): Promise<void> {
     if (!isApiEnabled()) return
     const auth = useAuthStore()
     const teacherId = auth.currentUser?.id
-    if (!teacherId) return
+    const onTeacherWorkspace = auth.isTeacher || auth.activeWorkspace === 'teacher'
+    if (!teacherId || !onTeacherWorkspace) return
+    if (!teacherSyncTask) {
+      teacherSyncTask = syncTeacherWorkspace(teacherId).finally(() => {
+        teacherSyncTask = null
+      })
+    }
+    return teacherSyncTask
+  }
+
+  async function syncTeacherWorkspace(teacherId: string): Promise<void> {
+    const auth = useAuthStore()
     apiLoading.value = true
     apiError.value = null
     try {
-      const owned = evaluations.value.filter(
-        (e) => isEvaluationOwnedByTeacher(e, teacherId) && e.apiId != null,
-      )
-      await Promise.allSettled(owned.map((e) => fetchEvaluationById(e.apiId!)))
-    } catch (e) {
-      apiError.value = extractApiError(e)
+      const teacherName =
+        `${auth.currentUser?.firstName ?? ''} ${auth.currentUser?.lastName ?? ''}`.trim() ||
+        'Enseignant'
+      try {
+        const mine = await evaluationsApi.listMyEvaluations()
+        const mapped = mine.map((api) => {
+          const local = mapApiEvaluationToLocal(api, teacherName)
+          return {
+            ...local,
+            teacherId,
+            createdByUserId: teacherId,
+            teacherName,
+          }
+        })
+        mergeApiEvaluations(mapped)
+      } catch (e) {
+        apiError.value = extractApiError(e)
+      }
+      await syncAllTeacherSubmissions()
     } finally {
       apiLoading.value = false
     }
@@ -407,10 +452,15 @@ export const useEvaluationStore = defineStore('evaluations', () => {
         }
       }
       const mapped = mergedSummaries.map((item) => mapAnswerableSummaryToLocal(item, 'Enseignant'))
-      // Remplace le catalogue API étudiant (évite de garder d'anciennes questions avec isValid).
+      const teacherId = useAuthStore().currentUser?.id
+      // Le catalogue étudiant ne doit pas effacer les épreuves créées par l'enseignant.
+      const kept = evaluations.value.filter(
+        (e) => !e.isFromApi || isEvaluationOwnedByTeacher(e, teacherId),
+      )
+      const keptApiIds = new Set(kept.map((e) => e.apiId).filter((id) => id != null))
       evaluations.value = [
-        ...evaluations.value.filter((e) => !e.isFromApi),
-        ...mapped,
+        ...kept,
+        ...mapped.filter((item) => item.apiId == null || !keptApiIds.has(item.apiId)),
       ]
       persistEvaluations()
     } catch (e) {
@@ -420,14 +470,35 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     }
   }
 
-  /** GET public/evaluations/{id} - résolution par code EV{id} / id numérique. */
+  /** Détail par id : privé (créateur, avec réponses) puis public. */
   async function fetchEvaluationById(apiId: number): Promise<Evaluation | null> {
     try {
-      const api = await evaluationsApi.getPublicEvaluation(apiId)
-      if (!api) return null
-      const mapped = mapApiEvaluationToLocal(api, 'Enseignant')
+      const auth = useAuthStore()
+      let api: ApiEvaluation | null = null
+      let ownedByCurrentTeacher = false
+      if (auth.isAuthenticated && (auth.isTeacher || auth.activeWorkspace === 'teacher')) {
+        try {
+          api = await evaluationsApi.getPrivateEvaluation(apiId)
+          ownedByCurrentTeacher = api != null
+        } catch (e) {
+          const status = (e as { status?: number }).status
+          if (status !== 403 && status !== 404) throw e
+        }
+      }
+      if (!api) api = await evaluationsApi.getPublicEvaluation(apiId)
+      if (!api || typeof api.id !== 'number') return null
+      const teacherId = auth.currentUser?.id
+      const teacherName =
+        `${auth.currentUser?.firstName ?? ''} ${auth.currentUser?.lastName ?? ''}`.trim() ||
+        'Enseignant'
+      const mapped = mapApiEvaluationToLocal(api, ownedByCurrentTeacher ? teacherName : 'Enseignant')
+      if (ownedByCurrentTeacher && teacherId) {
+        mapped.teacherId = teacherId
+        mapped.createdByUserId = teacherId
+        mapped.teacherName = teacherName
+      }
       mergeApiEvaluations([mapped])
-      return mapped
+      return evaluations.value.find((e) => e.apiId === apiId || e.id === String(apiId)) ?? mapped
     } catch (e) {
       apiError.value = extractApiError(e)
       return null
@@ -1309,9 +1380,9 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     if (session.status === 'in_progress') {
       const expiresMs = new Date(session.expiresAt).getTime()
       const startedMs = new Date(session.startedAt).getTime()
-      if (expiresMs <= startedMs) {
+      if (expiresMs <= startedMs && resolveEvaluationDurationMinutes(evaluation) != null) {
         const now = new Date()
-        const mins = resolveEvaluationDurationMinutes(evaluation) ?? 60
+        const mins = resolveEvaluationDurationMinutes(evaluation) ?? 0
         updateSession(sessionId, {
           startedAt: now.toISOString(),
           expiresAt: new Date(now.getTime() + mins * 60 * 1000).toISOString(),
@@ -1326,11 +1397,15 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     if (!isEvaluationAvailable(evaluation)) return null
 
     const now = new Date()
-    const mins = resolveEvaluationDurationMinutes(evaluation) ?? 60
+    const mins = resolveEvaluationDurationMinutes(evaluation)
+    const expiresAt =
+      mins == null
+        ? new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString()
+        : new Date(now.getTime() + mins * 60 * 1000).toISOString()
     updateSession(sessionId, {
       status: 'in_progress',
       startedAt: now.toISOString(),
-      expiresAt: new Date(now.getTime() + mins * 60 * 1000).toISOString(),
+      expiresAt,
     })
     return getSession(sessionId) ?? null
   }

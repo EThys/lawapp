@@ -16,7 +16,15 @@ import type {
 
 /** Extrait la liste d'évaluations depuis les wrappers backend (`session`, `data`, …). */
 function unwrapEvaluations(data: unknown): ApiEvaluation[] {
-  return unwrapList<ApiEvaluation>(data).filter((e) => e && typeof e.id === 'number')
+  return unwrapList<Record<string, unknown>>(data)
+    .map((row) => {
+      if (!row || typeof row !== 'object') return null
+      const raw = row.id ?? row.evaluationId
+      const id = typeof raw === 'number' ? raw : Number(raw)
+      if (!Number.isFinite(id) || id <= 0) return null
+      return { ...row, id } as ApiEvaluation
+    })
+    .filter((e): e is ApiEvaluation => e != null)
 }
 
 /** GET /api/v1/public/evaluations - liste (souvent avec bonnes réponses QCM). */
@@ -31,8 +39,27 @@ export async function listPublicEvaluations(): Promise<ApiEvaluation[]> {
  */
 export async function getPublicEvaluation(id: number): Promise<ApiEvaluation | null> {
   const data = await apiGet<unknown>(`public/evaluations/${id}`, true)
+  return pickEvaluation(id, data)
+}
+
+/** GET /api/v1/private/evaluations/mine - épreuves créées par l'enseignant connecté. */
+export async function listMyEvaluations(): Promise<ApiEvaluation[]> {
+  const data = await apiGet<unknown>('private/evaluations/mine')
+  return unwrapEvaluations(data)
+}
+
+/** GET /api/v1/private/evaluations/{id} - détail complet pour le créateur. */
+export async function getPrivateEvaluation(id: number): Promise<ApiEvaluation | null> {
+  const data = await apiGet<unknown>(`private/evaluations/${id}`)
+  return pickEvaluation(id, data)
+}
+
+function pickEvaluation(id: number, data: unknown): ApiEvaluation | null {
   const list = unwrapEvaluations(data)
-  return list.find((e) => e.id === id) ?? list[0] ?? unwrapObject<ApiEvaluation>(data)
+  const fromList = list.find((e) => e.id === id) ?? (list.length === 1 ? list[0] : undefined)
+  if (fromList && typeof fromList.id === 'number') return fromList
+  const obj = unwrapObject<ApiEvaluation>(data)
+  return obj && typeof obj.id === 'number' ? obj : null
 }
 
 /** POST /api/v1/private/evaluations - création (enseignant). */
@@ -233,9 +260,20 @@ export async function listEvaluationSubmissions(
   evaluationId: number,
 ): Promise<EvaluationSubmissionSummary[]> {
   const data = await apiGet<unknown>(`private/evaluations/${evaluationId}/submissions`)
-  return unwrapList<EvaluationSubmissionSummary>(data).filter(
-    (s) => s && typeof s.submissionId === 'number',
-  )
+  return unwrapList<Record<string, unknown>>(data)
+    .map((row) => {
+      if (!row || typeof row !== 'object') return null
+      const submissionId = Number(row.submissionId ?? row.id)
+      const evalId = Number(row.evaluationId ?? evaluationId)
+      if (!Number.isFinite(submissionId) || submissionId <= 0) return null
+      if (!Number.isFinite(evalId) || evalId <= 0) return null
+      return {
+        ...row,
+        submissionId,
+        evaluationId: evalId,
+      } as EvaluationSubmissionSummary
+    })
+    .filter((s): s is EvaluationSubmissionSummary => s != null)
 }
 
 /** Réponse 200 sans objet `submission` (ex. message « Aucune soumission trouvée »). */
