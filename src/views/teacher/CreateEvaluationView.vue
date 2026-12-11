@@ -69,7 +69,7 @@ const title = ref('')
 const description = ref('')
 const subject = ref('')
 const type = ref<EvaluationType>('interro')
-const durationMinutes = ref(30)
+const durationMinutes = ref<number | string>(30)
 const instructions = ref('')
 const shuffleQuestions = ref(false)
 const maxAttempts = ref(1)
@@ -343,6 +343,14 @@ const subjectSuggestions = computed<SuggestItem[]>(() => {
   return items
 })
 
+function chronoMinutes(): number {
+  const n = Number(String(durationMinutes.value ?? '').trim())
+  if (!Number.isFinite(n) || n <= 0) return 0
+  return Math.round(n)
+}
+
+const chronoLabel = computed(() => (chronoMinutes() > 0 ? formatMinutes(chronoMinutes()) : 'Sans chrono'))
+
 function createEmptyQuestion(qType: QuestionType): Question {
   if (qType === 'qcm') {
     return {
@@ -417,7 +425,7 @@ onMounted(async () => {
       description.value = eval_.description
       subject.value = eval_.subject
       type.value = eval_.type
-      durationMinutes.value = resolveEvaluationDurationMinutes(eval_) ?? eval_.durationMinutes ?? 30
+      durationMinutes.value = resolveEvaluationDurationMinutes(eval_) ?? ''
       instructions.value = eval_.settings.instructions
       shuffleQuestions.value = eval_.settings.shuffleQuestions
       maxAttempts.value = eval_.settings.maxAttempts
@@ -496,12 +504,46 @@ function removeOption(qIndex: number, optIndex: number) {
   if (opts && opts.length > 2) opts.splice(optIndex, 1)
 }
 
+const qcmDuplicateHint = ref<Record<string, string>>({})
+
+function duplicateOptionLabel(question: Question): string | null {
+  const labels = (question.options ?? []).map((o) => o.text.trim()).filter(Boolean)
+  const keys = labels.map((l) => l.toLowerCase())
+  const dup = keys.find((l, i) => keys.indexOf(l) !== i)
+  if (!dup) return null
+  return labels.find((l) => l.toLowerCase() === dup) ?? dup
+}
+
+function setOptionText(qIndex: number, optIndex: number, value: string) {
+  const question = questions.value[qIndex]
+  const opts = question?.options
+  if (!question || !opts) return
+  const key = value.trim().toLowerCase()
+  const taken = !!key && opts.some((o, i) => i !== optIndex && o.text.trim().toLowerCase() === key)
+  if (taken) {
+    qcmDuplicateHint.value = { ...qcmDuplicateHint.value, [question.id]: 'Déjà écrit.' }
+    return
+  }
+  if (qcmDuplicateHint.value[question.id]) {
+    const next = { ...qcmDuplicateHint.value }
+    delete next[question.id]
+    qcmDuplicateHint.value = next
+  }
+  opts[optIndex].text = value
+}
+
 function validateStep(current: number): boolean {
   errors.value = []
   if (current === 0) {
     if (!title.value.trim()) errors.value.push('Le titre est requis.')
     if (!subject.value.trim()) errors.value.push('La matière est requise.')
-    if (Number(durationMinutes.value) < 1) errors.value.push('La durée doit être d\'au moins 1 minute.')
+    const rawDuration = String(durationMinutes.value ?? '').trim()
+    if (rawDuration) {
+      const minutes = Number(rawDuration)
+      if (!Number.isFinite(minutes) || minutes < 1) {
+        errors.value.push('La durée doit être d’au moins 1 minute, ou laissez le champ vide.')
+      }
+    }
     if (scheduleEnabled.value && !availableFromDate.value && !availableUntilDate.value) {
       errors.value.push('Indiquez au moins une date de début ou de fin.')
     }
@@ -520,12 +562,11 @@ function validateStep(current: number): boolean {
       errors.value.push('Chaque QCM doit avoir une bonne réponse.')
     }
     for (const q of questions.value) {
-      if (q.type !== 'qcm' || !q.options?.length) continue
-      const labels = q.options.filter((o) => o.text.trim()).map((o) => o.text.trim().toLowerCase())
-      const dup = labels.find((l, i) => labels.indexOf(l) !== i)
+      if (q.type !== 'qcm') continue
+      const title = q.text.trim().slice(0, 40) || 'sans titre'
+      const dup = duplicateOptionLabel(q)
       if (dup) {
-        errors.value.push(`Deux réponses identiques dans le QCM « ${q.text.trim().slice(0, 40) || 'sans titre'} » (« ${dup} »).`)
-        break
+        errors.value.push(`Deux réponses identiques dans le QCM « ${title} » (« ${dup} »).`)
       }
     }
     if (questions.value.some((q) => q.type === 'truefalse' && q.correctAnswer === undefined)) {
@@ -619,7 +660,7 @@ function buildData() {
     title: title.value.trim(),
     description: description.value.trim(),
     type: type.value,
-    durationMinutes: Number(durationMinutes.value),
+    durationMinutes: chronoMinutes(),
     subject: subject.value.trim(),
     questions: questions.value.map((q) => ({ ...q, points: Number(q.points) })),
     availableFrom,
@@ -801,7 +842,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div class="max-w-4xl mx-auto min-w-0 px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
     <RouterLink
       to="/teacher"
       class="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink mb-6 transition-colors"
@@ -810,7 +851,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
       Retour au tableau de bord
     </RouterLink>
 
-    <h1 class="font-display text-3xl text-ink mb-1">
+    <h1 class="font-display text-2xl sm:text-3xl text-ink mb-1 break-words">
       {{ isEditing ? 'Modifier l\'évaluation' : 'Créer une évaluation' }}
     </h1>
     <p class="text-sm text-ink-muted mb-6">
@@ -832,14 +873,14 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
       <div class="space-y-4">
         <AppInput v-model="title" label="Titre" placeholder="Interro n°3, chapitre 5" required />
         <AppTextarea v-model="description" label="Description" placeholder="Description optionnelle..." />
-        <div class="grid sm:grid-cols-2 gap-4">
+        <div class="grid sm:grid-cols-2 gap-4 min-w-0">
           <AppSuggest
             v-model="subject"
             :selected-value="subjectId"
             label="Matière"
             :items="subjectSuggestions"
-            placeholder="Rechercher ou créer une matière…"
-            hint="Choisissez une suggestion, ou validez le texte pour créer la matière."
+            placeholder="Nom de la matière"
+            hint="Tapez un nom ou choisissez."
             allow-create
             create-label="Créer"
             :disabled="creatingSubject"
@@ -851,7 +892,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             <label class="block text-xs font-medium text-ink-muted uppercase tracking-wide">Type d'évaluation</label>
             <select
               v-model="type"
-              class="w-full px-3.5 py-2.5 border border-line bg-white text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
+              class="w-full min-h-11 px-3.5 py-2.5 border border-line bg-white text-base sm:text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
             >
               <option v-for="[val, label] in evaluationTypes" :key="val" :value="val">{{ label }}</option>
             </select>
@@ -862,8 +903,8 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             v-model="durationMinutes"
             label="Durée (minutes)"
             type="number"
-            required
-            :hint="isApiEnabled() ? 'Durée du chrono côté étudiant (en minutes)' : undefined"
+            placeholder="Vide = sans chrono"
+            hint="Optionnel. Laissez vide pour un TP sans chrono."
           />
           <AppInput v-if="!isApiEnabled()" v-model="passingScore" label="Score de passage (%)" type="number" />
         </div>
@@ -884,20 +925,20 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             </div>
           </label>
           <div v-if="scheduleEnabled" class="grid sm:grid-cols-2 gap-4">
-            <div>
+            <div class="min-w-0">
               <label class="block text-xs font-medium text-ink-muted uppercase tracking-wide mb-1.5">Date de début</label>
               <input
                 v-model="availableFromDate"
                 type="date"
-                class="w-full px-3.5 py-2.5 border border-line bg-white text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
+                class="w-full min-w-0 max-w-full min-h-11 px-3.5 py-2.5 border border-line bg-white text-base sm:text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
               />
             </div>
-            <div>
+            <div class="min-w-0">
               <label class="block text-xs font-medium text-ink-muted uppercase tracking-wide mb-1.5">Date limite</label>
               <input
                 v-model="availableUntilDate"
                 type="date"
-                class="w-full px-3.5 py-2.5 border border-line bg-white text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
+                class="w-full min-w-0 max-w-full min-h-11 px-3.5 py-2.5 border border-line bg-white text-base sm:text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
               />
             </div>
           </div>
@@ -959,12 +1000,12 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
         <div
           v-for="(question, qIndex) in questions"
           :key="question.id"
-          class="p-5 border border-line bg-paper-warm/50"
+          class="p-3 sm:p-5 border border-line bg-paper-warm/50 min-w-0"
         >
-          <div class="flex items-start gap-3">
-            <GripVertical class="w-5 h-5 text-ink-faint mt-2 flex-shrink-0" />
-            <div class="flex-1 space-y-4">
-              <div class="flex items-center justify-between gap-4">
+          <div class="flex items-start gap-2 sm:gap-3 min-w-0">
+            <GripVertical class="w-5 h-5 text-ink-faint mt-2 flex-shrink-0 hidden sm:block" />
+            <div class="flex-1 min-w-0 space-y-4">
+              <div class="flex items-center justify-between gap-2">
                 <span class="text-sm font-medium text-ink-muted">Question {{ qIndex + 1 }}</span>
                 <div class="flex items-center gap-2">
                   <AppBadge variant="brand">{{ question.type.toUpperCase() }}</AppBadge>
@@ -983,20 +1024,32 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
                 <div
                   v-for="(option, oIndex) in question.options"
                   :key="option.id"
-                  class="flex items-center gap-3 p-2 border transition-colors"
+                  class="flex flex-col gap-2 p-2 border transition-colors sm:flex-row sm:items-center sm:gap-3"
                   :class="option.isCorrect ? 'border-success/40 bg-success-bg/50' : 'border-line bg-white'"
                 >
-                  <label class="flex items-center gap-2 cursor-pointer flex-shrink-0" :title="option.isCorrect ? 'Bonne réponse' : 'Marquer comme bonne réponse'">
-                    <input type="radio" :name="`correct-${question.id}`" :checked="option.isCorrect" class="w-4 h-4 text-accent" @change="setCorrectOption(qIndex, oIndex)" />
-                    <span class="text-[10px] font-semibold uppercase tracking-wide" :class="option.isCorrect ? 'text-success' : 'text-ink-faint'">
-                      {{ option.isCorrect ? 'Correcte' : '' }}
-                    </span>
-                  </label>
-                  <input v-model="option.text" type="text" placeholder="Texte de l'option..." class="flex-1 px-3 py-2 border border-line bg-white text-sm focus:outline-none focus:border-accent" />
-                  <button type="button" class="p-1 text-ink-faint hover:text-danger" @click="removeOption(qIndex, oIndex)">
+                  <div class="flex items-center justify-between gap-2 sm:contents">
+                    <label class="flex items-center gap-2 cursor-pointer flex-shrink-0 min-h-11 sm:min-h-0" :title="option.isCorrect ? 'Bonne réponse' : 'Marquer comme bonne réponse'">
+                      <input type="radio" :name="`correct-${question.id}`" :checked="option.isCorrect" class="w-4 h-4 text-accent" @change="setCorrectOption(qIndex, oIndex)" />
+                      <span class="text-[10px] font-semibold uppercase tracking-wide" :class="option.isCorrect ? 'text-success' : 'text-ink-faint'">
+                        {{ option.isCorrect ? 'Correcte' : '' }}
+                      </span>
+                    </label>
+                    <button type="button" class="sm:hidden min-h-11 min-w-11 inline-flex items-center justify-center text-ink-faint hover:text-danger" aria-label="Retirer l'option" @click="removeOption(qIndex, oIndex)">
+                      <Trash2 class="w-4 h-4" />
+                    </button>
+                  </div>
+                  <input
+                    :value="option.text"
+                    type="text"
+                    placeholder="Texte de l'option..."
+                    class="w-full min-w-0 flex-1 min-h-11 px-3 py-2 border border-line bg-white text-base sm:text-sm focus:outline-none focus:border-accent"
+                    @input="setOptionText(qIndex, oIndex, ($event.target as HTMLInputElement).value)"
+                  />
+                  <button type="button" class="hidden sm:inline-flex p-1 text-ink-faint hover:text-danger" aria-label="Retirer l'option" @click="removeOption(qIndex, oIndex)">
                     <Trash2 class="w-3.5 h-3.5" />
                   </button>
                 </div>
+                <p v-if="qcmDuplicateHint[question.id]" class="text-xs text-danger">{{ qcmDuplicateHint[question.id] }}</p>
                 <button type="button" class="text-sm text-accent hover:text-accent-hover font-medium" @click="addOption(qIndex)">+ Option</button>
               </div>
 
@@ -1036,11 +1089,11 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <AppButton type="button" variant="outline" size="sm" @click="addQuestion('qcm')"><Plus class="w-4 h-4" /> QCM</AppButton>
-          <AppButton type="button" variant="outline" size="sm" @click="addQuestion('truefalse')"><Plus class="w-4 h-4" /> Vrai/Faux</AppButton>
-          <AppButton type="button" variant="outline" size="sm" @click="addQuestion('short')"><Plus class="w-4 h-4" /> Réponse courte</AppButton>
-          <AppButton v-if="allowDocumentUpload" type="button" variant="outline" size="sm" @click="addQuestion('document')"><Plus class="w-4 h-4" /> Dépôt document</AppButton>
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <AppButton type="button" variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="addQuestion('qcm')"><Plus class="w-4 h-4" /> QCM</AppButton>
+          <AppButton type="button" variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="addQuestion('truefalse')"><Plus class="w-4 h-4" /> Vrai/Faux</AppButton>
+          <AppButton type="button" variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="addQuestion('short')"><Plus class="w-4 h-4" /> Réponse courte</AppButton>
+          <AppButton v-if="allowDocumentUpload" type="button" variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="addQuestion('document')"><Plus class="w-4 h-4" /> Dépôt document</AppButton>
         </div>
       </div>
     </AppCard>
@@ -1058,7 +1111,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           </div>
           <div class="p-3 border border-line bg-paper-warm">
             <dt class="text-xs text-ink-faint uppercase tracking-wide">Durée du chrono</dt>
-            <dd class="mt-1 text-ink font-medium">{{ formatMinutes(durationMinutes) }}</dd>
+            <dd class="mt-1 text-ink font-medium">{{ chronoLabel }}</dd>
             <dd class="text-xs text-ink-muted mt-0.5">Définie à l’étape « Informations »</dd>
           </div>
         </dl>
@@ -1073,7 +1126,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           <input
             type="file"
             accept="application/pdf"
-            class="block w-full text-sm text-ink-muted file:mr-3 file:py-2 file:px-3 file:border file:border-line file:bg-white file:text-sm file:text-ink"
+            class="block w-full max-w-full text-base sm:text-sm text-ink-muted file:mr-3 file:py-2 file:px-3 file:border file:border-line file:bg-white file:text-sm file:text-ink"
             @change="handleAnnexUpload"
           />
           <p v-if="evaluationAnnexName" class="text-xs text-accent flex items-center gap-2">
@@ -1363,7 +1416,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
             <input
               v-model="sessionDate"
               type="date"
-              class="w-full px-3.5 py-2.5 border border-line bg-white text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
+              class="w-full min-h-11 px-3.5 py-2.5 border border-line bg-white text-base sm:text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
             />
           </div>
         </div>
@@ -1381,7 +1434,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           </div>
           <div class="flex justify-between gap-4 border-b border-line pb-3">
             <dt class="text-ink-muted">Durée</dt>
-            <dd class="text-ink">{{ formatMinutes(durationMinutes) }} · {{ questions.length }} question(s)</dd>
+            <dd class="text-ink">{{ chronoLabel }} · {{ questions.length }} question(s)</dd>
           </div>
           <div class="flex justify-between gap-4">
             <dt class="text-ink-muted">Disponibilité</dt>
@@ -1432,7 +1485,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
     </div>
 
     <div
-      class="create-eval-actions flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 mt-8 pb-[env(safe-area-inset-bottom)] sm:pb-0 sticky bottom-0 sm:static z-10 bg-paper/95 backdrop-blur-sm border-t border-line sm:border-0 pt-3 sm:pt-0 -mx-4 px-4 sm:mx-0 sm:px-0"
+      class="create-eval-actions flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 mt-8 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-0 sticky bottom-0 sm:static z-10 bg-paper/95 backdrop-blur-sm border-t border-line sm:border-0 pt-3 sm:pt-0 -mx-4 px-4 sm:mx-0 sm:px-0"
     >
       <AppButton v-if="step > 0" variant="outline" class="w-full sm:w-auto min-h-11" @click="prevStep">
         <ChevronLeft class="w-4 h-4" />
