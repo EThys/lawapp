@@ -147,12 +147,12 @@ async function joinEvaluation() {
 </script>
 
 <template>
-  <div class="max-w-lg mx-auto px-4 sm:px-6 py-16">
-    <div class="text-center mb-10">
+  <div class="max-w-lg mx-auto px-4 sm:px-6 py-8 sm:py-16">
+    <div class="text-center mb-8 sm:mb-10">
       <div class="w-14 h-14 rounded-2xl bg-brand-600 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-brand-600/20">
         <KeyRound class="w-7 h-7 text-white" />
       </div>
-      <h1 class="text-3xl font-semibold text-surface-900">Rejoindre une évaluation</h1>
+      <h1 class="text-2xl sm:text-3xl font-semibold text-surface-900">Rejoindre une évaluation</h1>
       <p class="mt-2 text-surface-500">Entrez le code fourni par votre enseignant.</p>
     </div>
 
@@ -166,7 +166,7 @@ async function joinEvaluation() {
           @keyup.enter="lookupCode"
         />
 
-        <AppButton class="w-full" @click="lookupCode">
+        <AppButton class="w-full min-h-11" @click="lookupCode">
           Vérifier le code
           <ArrowRight class="w-4 h-4" />
         </AppButton>
@@ -182,8 +182,8 @@ async function joinEvaluation() {
     <AppCard v-if="foundEvaluation" class="mt-6">
       <div class="space-y-4">
         <div>
-          <div class="flex items-center gap-2 mb-1">
-            <h2 class="text-xl font-semibold text-surface-900">{{ foundEvaluation.title }}</h2>
+          <div class="flex items-start gap-2 mb-1 flex-wrap">
+            <h2 class="text-lg sm:text-xl font-semibold text-surface-900 break-words">{{ foundEvaluation.title }}</h2>
             <AppBadge variant="brand">{{ EVALUATION_TYPE_LABELS[foundEvaluation.type] }}</AppBadge>
           </div>
           <p class="text-sm text-surface-500">
@@ -208,7 +208,7 @@ async function joinEvaluation() {
           {{ joinError }}
         </div>
 
-        <AppButton class="w-full" @click="joinEvaluation">
+        <AppButton class="w-full min-h-11" @click="joinEvaluation">
           Commencer l'évaluation
           <ArrowRight class="w-4 h-4" />
         </AppButton>

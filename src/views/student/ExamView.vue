@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEvaluationStore } from '@/stores/evaluations'
 import { isApiEnabled } from '@/config/features'
-import { parseApiEvaluationId } from '@/utils/evaluationApiMapper'
+import { parseApiEvaluationId, resolveEvaluationDurationMinutes } from '@/utils/evaluationApiMapper'
 import { useAntiCheat } from '@/composables/useAntiCheat'
 import { useTimer } from '@/composables/useTimer'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -49,6 +49,10 @@ const evaluation = computed(() => {
     )
   )
 })
+
+const hasChrono = computed(
+  () => !!evaluation.value && resolveEvaluationDurationMinutes(evaluation.value) != null,
+)
 
 function resolveExamApiId(): number | null {
   const ev = evaluation.value
@@ -396,7 +400,7 @@ function initExamRuntime() {
 
   const expiresMs = new Date(session.value.expiresAt).getTime()
   const startedMs = new Date(session.value.startedAt).getTime()
-  if (expiresMs <= startedMs) {
+  if (hasChrono.value && expiresMs <= startedMs) {
     router.replace(`/exam/${sessionId}/intro`)
     return
   }
@@ -409,11 +413,14 @@ function initExamRuntime() {
   violations.value = [...session.value.violations]
   startTime.value = Date.now()
 
-  timerRef.value = useTimer(
-    session.value.expiresAt,
-    session.value.startedAt,
-    () => handleTimerExpired(),
-  )
+  if (hasChrono.value) {
+    timerRef.value = useTimer(
+      session.value.expiresAt,
+      session.value.startedAt,
+      () => handleTimerExpired(),
+    )
+    timerRef.value.start()
+  }
 
   antiCheatRef.value = useAntiCheat(
     evaluation.value.antiCheat,
@@ -434,7 +441,6 @@ function initExamRuntime() {
     { allowScreenLeave: documentImportActive },
   )
 
-  timerRef.value.start()
   antiCheatRef.value.start()
 }
 
@@ -528,10 +534,10 @@ onUnmounted(() => {
     </div>
 
     <header class="flex-shrink-0 z-30 bg-white border-b border-line shadow-sm pt-safe">
-      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+      <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div class="min-w-0">
           <h1 class="text-sm font-semibold text-ink truncate">{{ evaluation.title }}</h1>
-          <p class="text-xs text-ink-faint">
+          <p class="text-xs text-ink-faint truncate">
             {{ session.studentLastName }} {{ session.studentFirstName }}
             · {{ evaluation.subject }}
           </p>
@@ -539,6 +545,7 @@ onUnmounted(() => {
 
         <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0">
           <div
+            v-if="hasChrono"
             class="flex items-center gap-2 px-3 py-1.5 font-mono text-sm font-semibold border"
             :class="{
               'bg-paper-warm text-ink border-line': timerUrgency === 'normal',
@@ -561,7 +568,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="h-1 bg-line">
+      <div v-if="hasChrono" class="h-1 bg-line">
         <div
           class="h-full bg-accent transition-all duration-1000"
           :style="{ width: `${timerProgress}%` }"
@@ -655,10 +662,10 @@ onUnmounted(() => {
     <Transition name="fade">
       <div
         v-if="showSubmitModal"
-        class="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4"
+        class="fixed inset-0 z-50 bg-ink/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
         @click.self="showSubmitModal = false"
       >
-        <div class="bg-white w-full max-w-md border border-line shadow-xl p-6 space-y-5">
+        <div class="bg-white w-full max-w-md max-h-[92dvh] overflow-y-auto border border-line shadow-xl p-5 sm:p-6 pb-safe space-y-5">
           <div class="text-center">
             <div class="w-12 h-12 mx-auto mb-3 flex items-center justify-center bg-accent-light border border-accent/20">
               <Send class="w-6 h-6 text-accent" />
@@ -724,7 +731,7 @@ onUnmounted(() => {
     </Transition>
 
     <main
-      class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-3xl mx-auto w-full px-4 py-5 sm:py-8 transition-opacity"
+      class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-3xl mx-auto w-full px-3 sm:px-4 py-4 sm:py-8 transition-opacity"
       :class="{ 'pointer-events-none select-none opacity-50': inputsLocked }"
       :aria-disabled="inputsLocked"
     >
@@ -744,7 +751,7 @@ onUnmounted(() => {
             </span>
           </div>
 
-          <div class="p-5 sm:p-8 bg-white border border-line shadow-sm">
+          <div class="p-4 sm:p-8 bg-white border border-line shadow-sm">
             <p class="text-base sm:text-lg text-ink leading-relaxed whitespace-pre-wrap break-words">
               {{ currentQuestion.text }}
             </p>
@@ -789,7 +796,7 @@ onUnmounted(() => {
                 class="w-4 h-4 text-accent flex-shrink-0"
                 @change="setAnswer(currentQuestion.id, option.id)"
               />
-              <span class="text-base sm:text-sm flex-1">{{ option.text }}</span>
+              <span class="text-base sm:text-sm flex-1 min-w-0 break-words">{{ option.text }}</span>
               <CheckCircle
                 v-if="getAnswer(currentQuestion.id)?.value === option.id && instantFeedbackEnabled && isAnswerCorrect(currentQuestion, getAnswer(currentQuestion.id)) === true"
                 class="w-5 h-5 text-success flex-shrink-0"
@@ -806,7 +813,7 @@ onUnmounted(() => {
               <CircleHelp class="w-3.5 h-3.5" />
               Vrai ou faux ?
             </p>
-            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+            <div class="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3 sm:gap-4">
               <button
                 type="button"
                 class="p-5 min-h-[3.5rem] border font-semibold text-base transition-all"
@@ -845,7 +852,7 @@ onUnmounted(() => {
             <input
               type="file"
               accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-              class="block w-full text-sm text-ink file:mr-4 file:py-2 file:px-4 file:border-0 file:bg-accent-light file:text-accent file:font-medium"
+              class="block w-full max-w-full text-base text-ink file:mr-3 file:py-2.5 file:px-3 file:border-0 file:bg-accent-light file:text-accent file:font-medium"
               @click="beginDocumentImport"
               @change="handleDocumentUpload(currentQuestion.id, $event)"
               @cancel="handleDocumentImportCancel"
@@ -860,9 +867,10 @@ onUnmounted(() => {
     </main>
 
     <footer class="flex-shrink-0 bg-white border-t border-line shadow-[0_-4px_12px_rgb(0_0_0/0.04)] pb-safe">
-      <div class="max-w-3xl mx-auto px-4 py-3 sm:py-4 flex items-center justify-between gap-3">
+      <div class="max-w-3xl mx-auto px-3 sm:px-4 py-3 sm:py-4 flex items-stretch gap-2">
         <AppButton
           variant="outline"
+          class="min-h-11 flex-1 sm:flex-none"
           :disabled="currentIndex === 0"
           @click="currentIndex--"
         >
@@ -870,31 +878,28 @@ onUnmounted(() => {
           <span class="hidden sm:inline">Précédent</span>
         </AppButton>
 
-        <div class="flex items-center gap-2">
-          <button
-            v-if="allowReview"
-            type="button"
-            class="flex items-center justify-center gap-1.5 min-h-11 px-3 text-xs font-medium text-ink-muted hover:text-ink border border-line"
-            @click="showReviewPanel = true"
-          >
-            <ListChecks class="w-4 h-4" />
-            <span class="hidden sm:inline">Revoir</span>
-          </button>
-        </div>
+        <button
+          v-if="allowReview"
+          type="button"
+          class="flex flex-1 sm:flex-none items-center justify-center gap-1.5 min-h-11 px-3 text-xs font-medium text-ink-muted hover:text-ink border border-line"
+          @click="showReviewPanel = true"
+        >
+          <ListChecks class="w-4 h-4" />
+          <span class="hidden min-[400px]:inline sm:inline">Revoir</span>
+        </button>
 
-        <div class="flex gap-2">
-          <AppButton
-            v-if="currentIndex < totalQuestions - 1"
-            @click="currentIndex++"
-          >
-            <span class="hidden sm:inline">Suivant</span>
-            <ChevronRight class="w-4 h-4" />
-          </AppButton>
-          <AppButton v-else variant="secondary" @click="openSubmitFlow">
-            <Send class="w-4 h-4" />
-            Soumettre
-          </AppButton>
-        </div>
+        <AppButton
+          v-if="currentIndex < totalQuestions - 1"
+          class="min-h-11 flex-1 sm:flex-none"
+          @click="currentIndex++"
+        >
+          <span class="hidden sm:inline">Suivant</span>
+          <ChevronRight class="w-4 h-4" />
+        </AppButton>
+        <AppButton v-else variant="secondary" class="min-h-11 flex-1 sm:flex-none" @click="openSubmitFlow">
+          <Send class="w-4 h-4" />
+          <span class="truncate">Soumettre</span>
+        </AppButton>
       </div>
 
       <div class="max-w-3xl mx-auto px-4 pb-3 sm:pb-4 border-t border-line/60 sm:border-0">

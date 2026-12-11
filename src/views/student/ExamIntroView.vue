@@ -44,7 +44,7 @@ const durationMinutes = computed(() =>
 )
 
 const durationLabel = computed(() =>
-  durationMinutes.value != null ? formatMinutes(durationMinutes.value) : '-',
+  durationMinutes.value != null ? formatMinutes(durationMinutes.value) : 'Sans chrono',
 )
 
 const questionBreakdown = computed(() => {
@@ -248,14 +248,14 @@ onMounted(() => {
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
-        <div class="grid grid-cols-2 gap-2 text-sm">
-          <div class="p-3 border border-line bg-paper-warm/50 rounded-sm">
+        <div class="grid grid-cols-2 gap-2 text-sm min-w-0">
+          <div class="p-3 border border-line bg-paper-warm/50 rounded-sm min-w-0">
             <p class="text-[10px] uppercase tracking-wide text-ink-faint flex items-center gap-1">
               <Clock class="w-3 h-3" /> Durée
             </p>
-            <p class="font-semibold text-ink mt-0.5">{{ durationLabel }}</p>
+            <p class="font-semibold text-ink mt-0.5 break-words">{{ durationLabel }}</p>
           </div>
-          <div class="p-3 border border-line bg-paper-warm/50 rounded-sm">
+          <div class="p-3 border border-line bg-paper-warm/50 rounded-sm min-w-0">
             <p class="text-[10px] uppercase tracking-wide text-ink-faint flex items-center gap-1">
               <ListChecks class="w-3 h-3" /> Questions
             </p>
@@ -314,7 +314,7 @@ onMounted(() => {
           </button>
         </section>
 
-        <p class="text-[11px] text-ink-muted leading-relaxed">
+        <p v-if="durationMinutes != null" class="text-[11px] text-ink-muted leading-relaxed">
           Le chrono démarre à « Commencer » et ne peut pas être mis en pause. En cas de fin du temps,
           vos réponses seront envoyées automatiquement.
         </p>
