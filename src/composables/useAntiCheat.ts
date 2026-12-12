@@ -18,20 +18,97 @@ export interface AntiCheatOptions {
 /** En `npm run dev` : inspecteur (F12 / Network) autorisé pour les tests. */
 const DEV_ALLOW_INSPECTOR = import.meta.env.DEV
 
+type FullscreenHost = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void
+  mozRequestFullScreen?: () => Promise<void> | void
+  msRequestFullscreen?: () => Promise<void> | void
+}
+
+type FullscreenDocument = Document & {
+  webkitFullscreenElement?: Element | null
+  mozFullScreenElement?: Element | null
+  msFullscreenElement?: Element | null
+  webkitExitFullscreen?: () => Promise<void> | void
+  mozCancelFullScreen?: () => Promise<void> | void
+  msExitFullscreen?: () => Promise<void> | void
+}
+
+/** Élément passé en plein écran par l’API (y compris les préfixes WebKit). */
+export function readFullscreenElement(): Element | null {
+  if (typeof document === 'undefined') return null
+  const doc = document as FullscreenDocument
+  return (
+    doc.fullscreenElement ||
+    doc.webkitFullscreenElement ||
+    doc.mozFullScreenElement ||
+    doc.msFullscreenElement ||
+    null
+  )
+}
+
+/**
+ * F11, PWA ou fenêtre déjà calée sur l’écran : `fullscreenElement` reste vide,
+ * alors que l’étudiant est déjà en plein écran.
+ */
+function isDisplayFullscreen(): boolean {
+  if (typeof window === 'undefined') return false
+  if (window.matchMedia?.('(display-mode: fullscreen)').matches) return true
+  const gap = 16
+  return window.innerWidth >= screen.width - gap && window.innerHeight >= screen.height - gap
+}
+
+/** Plein écran API ou plein écran navigateur déjà actif. */
+export function isExamFullscreen(): boolean {
+  return !!readFullscreenElement() || isDisplayFullscreen()
+}
+
 export function isFullscreenSupported(): boolean {
-  return typeof document.documentElement.requestFullscreen === 'function'
+  if (typeof document === 'undefined') return false
+  const el = document.documentElement as FullscreenHost
+  return (
+    typeof el.requestFullscreen === 'function' ||
+    typeof el.webkitRequestFullscreen === 'function' ||
+    typeof el.mozRequestFullScreen === 'function' ||
+    typeof el.msRequestFullscreen === 'function'
+  )
+}
+
+function requestElementFullscreen(el: HTMLElement): Promise<void> {
+  const target = el as FullscreenHost
+  if (typeof target.requestFullscreen === 'function') return target.requestFullscreen()
+  if (typeof target.webkitRequestFullscreen === 'function') {
+    return Promise.resolve(target.webkitRequestFullscreen())
+  }
+  if (typeof target.mozRequestFullScreen === 'function') {
+    return Promise.resolve(target.mozRequestFullScreen())
+  }
+  if (typeof target.msRequestFullscreen === 'function') {
+    return Promise.resolve(target.msRequestFullscreen())
+  }
+  return Promise.reject(new Error('fullscreen-unsupported'))
+}
+
+function exitDocumentFullscreen() {
+  if (!readFullscreenElement()) return
+  const doc = document as FullscreenDocument
+  const done =
+    doc.exitFullscreen?.() ||
+    doc.webkitExitFullscreen?.() ||
+    doc.mozCancelFullScreen?.() ||
+    doc.msExitFullscreen?.()
+  void Promise.resolve(done).catch(() => {})
 }
 
 /** Plein écran navigateur (à appeler depuis un clic utilisateur si possible). */
 export async function requestExamFullscreen(): Promise<boolean> {
+  if (isExamFullscreen()) return true
   if (!isFullscreenSupported()) return false
-  if (document.fullscreenElement) return true
   try {
-    await document.documentElement.requestFullscreen()
-    return !!document.fullscreenElement
+    await requestElementFullscreen(document.documentElement)
   } catch {
-    return false
+    /* refus, ou plein écran navigateur déjà actif */
   }
+  return isExamFullscreen()
 }
 
 export function useAntiCheat(
@@ -160,27 +237,25 @@ export function useAntiCheat(
     }
   }
 
-  function handleFullscreenChange() {
-    isFullscreen.value = !!document.fullscreenElement
-    if (
-      !isActive.value ||
-      !config.requireFullscreen ||
-      !fullscreenSupported ||
-      document.fullscreenElement
-    ) {
-      return
-    }
-    if (screenLeaveAllowed()) {
-      return
-    }
+  function syncFullscreenState() {
+    const now = isExamFullscreen()
+    const was = isFullscreen.value
+    isFullscreen.value = now
+    if (!was || now) return
+    if (!isActive.value || !config.requireFullscreen || !fullscreenSupported) return
+    if (screenLeaveAllowed()) return
     void enterFullscreen().then((entered) => {
-      if (!entered && document.fullscreenElement == null) {
+      if (!entered && !isExamFullscreen()) {
         recordViolation('fullscreen_exit', 'Mode plein écran quitté.')
       }
     })
   }
 
   async function enterFullscreen(): Promise<boolean> {
+    if (isExamFullscreen()) {
+      isFullscreen.value = true
+      return true
+    }
     if (!fullscreenSupported) {
       if (config.requireFullscreen) {
         callbacks.onWarning('Plein écran non disponible sur cet appareil.')
@@ -188,28 +263,32 @@ export function useAntiCheat(
       return false
     }
     try {
-      await document.documentElement.requestFullscreen()
-      isFullscreen.value = !!document.fullscreenElement
-      return !!document.fullscreenElement
+      await requestElementFullscreen(document.documentElement)
     } catch {
-      if (config.requireFullscreen) {
-        callbacks.onWarning('Activez le plein écran pour continuer l’épreuve.')
-      }
-      return false
+      /* déjà en plein écran navigateur, ou autorisation refusée */
     }
+    const active = isExamFullscreen()
+    isFullscreen.value = active
+    if (!active && config.requireFullscreen) {
+      callbacks.onWarning('Activez le plein écran pour continuer l’épreuve.')
+    }
+    return active
   }
 
   function start() {
     isActive.value = true
+    isFullscreen.value = isExamFullscreen()
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('blur', handleBlur)
     document.addEventListener('copy', handleCopy)
     document.addEventListener('paste', handlePaste)
     document.addEventListener('contextmenu', handleContextMenu)
     document.addEventListener('keydown', handleKeyDown)
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    document.addEventListener('fullscreenchange', syncFullscreenState)
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState)
+    window.addEventListener('resize', syncFullscreenState)
 
-    if (config.requireFullscreen && fullscreenSupported) {
+    if (config.requireFullscreen && fullscreenSupported && !isFullscreen.value) {
       void enterFullscreen()
     }
   }
@@ -222,11 +301,11 @@ export function useAntiCheat(
     document.removeEventListener('paste', handlePaste)
     document.removeEventListener('contextmenu', handleContextMenu)
     document.removeEventListener('keydown', handleKeyDown)
-    document.removeEventListener('fullscreenchange', handleFullscreenChange)
+    document.removeEventListener('fullscreenchange', syncFullscreenState)
+    document.removeEventListener('webkitfullscreenchange', syncFullscreenState)
+    window.removeEventListener('resize', syncFullscreenState)
 
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
-    }
+    exitDocumentFullscreen()
   }
 
   onUnmounted(stop)

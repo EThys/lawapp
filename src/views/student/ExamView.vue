@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useEvaluationStore } from '@/stores/evaluations'
 import { isApiEnabled } from '@/config/features'
 import { parseApiEvaluationId, resolveEvaluationDurationMinutes } from '@/utils/evaluationApiMapper'
-import { useAntiCheat } from '@/composables/useAntiCheat'
+import { readFullscreenElement, useAntiCheat } from '@/composables/useAntiCheat'
 import { useTimer } from '@/composables/useTimer'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
@@ -211,7 +211,7 @@ function getTrueFalseClass(value: boolean) {
 
 async function beginDocumentImport() {
   documentImportActive.value = true
-  if (requireFullscreen.value && document.fullscreenElement) {
+  if (requireFullscreen.value && readFullscreenElement()) {
     try {
       await document.exitFullscreen()
     } catch {
