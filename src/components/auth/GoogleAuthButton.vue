@@ -2,12 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore, postAuthHome } from '@/stores/auth'
-import {
-  markGoogleOAuthPending,
-  requestGoogleAuthLink,
-  stashGoogleOAuthReturn,
-  consumeGoogleOAuthReturn,
-} from '@/utils/googleOAuth'
+import { beginGoogleAuth, consumeGoogleOAuthReturn } from '@/utils/googleOAuth'
 import { readPendingRegistrationRole } from '@/utils/verificationSession'
 import { isApiEnabled } from '@/config/features'
 
@@ -31,50 +26,36 @@ async function startGoogle() {
   starting.value = true
   error.value = ''
 
-  stashGoogleOAuthReturn({
+  const started = await beginGoogleAuth({
     redirect: typeof route.query.redirect === 'string' ? route.query.redirect : null,
     role: typeof route.query.role === 'string' ? route.query.role : null,
   })
-  markGoogleOAuthPending()
 
-  try {
-    // 1) Le backend donne le lien Google (Location / en-têtes)
-    const { googleUrl, tokens } = await requestGoogleAuthLink()
+  if (started.status === 'redirect') return
 
-    // Déjà authentifié côté backend : token dans les en-têtes
-    if (tokens) {
-      const result = await auth.loginWithOAuthTokens(tokens.accessToken, tokens.refreshToken)
-      if (!result.ok) {
-        error.value = result.error
-        starting.value = false
-        return
-      }
-      const stored = consumeGoogleOAuthReturn()
-      const u = auth.currentUser
-      await router.replace(
-        postAuthHome(result.role, {
-          redirect: result.needsProfile ? null : stored.redirect,
-          hasTeacherProfile: u?.hasTeacherProfile,
-          hasStudentProfile: u?.hasStudentProfile,
-          email: u?.email,
-          pendingRegistrationRole: readPendingRegistrationRole(u?.email),
-        }),
-      )
+  if (started.status === 'tokens') {
+    const result = await auth.loginWithOAuthTokens(started.tokens.accessToken, started.tokens.refreshToken)
+    if (!result.ok) {
+      error.value = result.error
+      starting.value = false
       return
     }
-
-    // 2) Suivre le lien → Google → backend pose le token en en-têtes puis redirige vers l’accueil
-    if (googleUrl) {
-      window.location.assign(googleUrl)
-      return
-    }
-
-    error.value = 'Lien Google indisponible. Réessayez.'
-    starting.value = false
-  } catch {
-    error.value = 'Impossible de démarrer la connexion Google.'
-    starting.value = false
+    const stored = consumeGoogleOAuthReturn()
+    const u = auth.currentUser
+    await router.replace(
+      postAuthHome(result.role, {
+        redirect: result.needsProfile ? null : stored.redirect,
+        hasTeacherProfile: u?.hasTeacherProfile,
+        hasStudentProfile: u?.hasStudentProfile,
+        email: u?.email,
+        pendingRegistrationRole: readPendingRegistrationRole(u?.email),
+      }),
+    )
+    return
   }
+
+  error.value = started.error
+  starting.value = false
 }
 </script>
 

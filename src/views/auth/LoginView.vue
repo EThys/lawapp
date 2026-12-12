@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { useAuthStore, postAuthHome } from '@/stores/auth'
+import { useAuthStore, postAuthHome, type LoginResult } from '@/stores/auth'
 import { readPendingRegistrationRole } from '@/utils/verificationSession'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -9,6 +9,8 @@ import AppInput from '@/components/ui/AppInput.vue'
 import GoogleAuthButton from '@/components/auth/GoogleAuthButton.vue'
 import { isApiEnabled } from '@/config/features'
 import { dismissKeyboard, missingFieldsMessage } from '@/utils/form'
+import { GOOGLE_ACCOUNT_LOGIN_MESSAGE } from '@/utils/googleAccount'
+import { beginGoogleAuth, consumeGoogleOAuthReturn } from '@/utils/googleOAuth'
 import { AlertCircle } from '@lucide/vue'
 
 const route = useRoute()
@@ -18,7 +20,9 @@ const auth = useAuthStore()
 const email = ref(typeof route.query.email === 'string' ? route.query.email.trim() : '')
 const password = ref('')
 const error = ref('')
+const googleAccount = ref(false)
 const loading = ref(false)
+const googleRedirecting = ref(false)
 const infoMessage = ref(
   typeof route.query.message === 'string'
     ? route.query.message
@@ -29,9 +33,56 @@ const infoMessage = ref(
         : '',
 )
 
+function showGoogleFallback() {
+  googleRedirecting.value = false
+  loading.value = false
+  googleAccount.value = true
+  error.value = ''
+}
+
+async function openSession(result: Extract<LoginResult, { ok: true }>, redirect: string | null) {
+  const u = auth.currentUser
+  await router.push(
+    postAuthHome(result.role, {
+      redirect: result.needsProfile ? null : redirect,
+      hasTeacherProfile: u?.hasTeacherProfile,
+      hasStudentProfile: u?.hasStudentProfile,
+      email: u?.email ?? email.value,
+      pendingRegistrationRole: readPendingRegistrationRole(u?.email ?? email.value),
+    }),
+  )
+}
+
+async function continueWithGoogle() {
+  googleRedirecting.value = true
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : null
+  const started = await beginGoogleAuth({
+    redirect,
+    role: typeof route.query.role === 'string' ? route.query.role : null,
+    email: email.value,
+  })
+
+  if (started.status === 'redirect') return
+
+  if (started.status === 'tokens') {
+    const oauth = await auth.loginWithOAuthTokens(started.tokens.accessToken, started.tokens.refreshToken)
+    if (!oauth.ok) {
+      showGoogleFallback()
+      return
+    }
+    const stored = consumeGoogleOAuthReturn()
+    await openSession(oauth, stored.redirect ?? redirect)
+    return
+  }
+
+  showGoogleFallback()
+}
+
 async function handleLogin() {
   dismissKeyboard()
   error.value = ''
+  googleAccount.value = false
+  googleRedirecting.value = false
 
   const missing: string[] = []
   if (!email.value.trim()) missing.push('Adresse e-mail')
@@ -44,24 +95,20 @@ async function handleLogin() {
   loading.value = true
 
   const result = await auth.login({ email: email.value, password: password.value })
-  loading.value = false
 
   if (!result.ok) {
+    if (result.googleAccount) {
+      await continueWithGoogle()
+      return
+    }
+    loading.value = false
     error.value = result.error
     return
   }
 
+  loading.value = false
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : null
-  const u = auth.currentUser
-  await router.push(
-    postAuthHome(result.role, {
-      redirect: result.needsProfile ? null : redirect,
-      hasTeacherProfile: u?.hasTeacherProfile,
-      hasStudentProfile: u?.hasStudentProfile,
-      email: u?.email ?? email.value,
-      pendingRegistrationRole: readPendingRegistrationRole(u?.email ?? email.value),
-    }),
-  )
+  await openSession(result, redirect)
 }
 </script>
 
@@ -77,6 +124,13 @@ async function handleLogin() {
     </div>
 
     <GoogleAuthButton />
+
+    <p
+      v-if="googleAccount"
+      class="mt-3 flex items-start gap-2.5 p-4 bg-accent-light border border-accent/20 text-sm text-accent"
+    >
+      {{ GOOGLE_ACCOUNT_LOGIN_MESSAGE }}
+    </p>
 
     <div
       v-if="isApiEnabled()"
@@ -126,7 +180,7 @@ async function handleLogin() {
       </div>
 
       <AppButton type="submit" class="w-full" :loading="loading">
-        Se connecter
+        {{ googleRedirecting ? 'Redirection vers Google…' : 'Se connecter' }}
       </AppButton>
     </form>
 

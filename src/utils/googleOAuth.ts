@@ -305,6 +305,55 @@ export function preferHttpsBackendUrl(raw: string): string {
   }
 }
 
+/** Ajoute l’e-mail saisi pour que Google propose ce compte, quand l’URL est déjà celle de Google. */
+export function withGoogleLoginHint(rawUrl: string, email?: string | null): string {
+  const hint = email?.trim()
+  if (!hint) return rawUrl
+  try {
+    const url = new URL(rawUrl, typeof window !== 'undefined' ? window.location.origin : undefined)
+    if (!/(^|\.)google\.com$/i.test(url.hostname)) return rawUrl
+    if (!url.searchParams.has('login_hint')) url.searchParams.set('login_hint', hint)
+    return url.toString()
+  } catch {
+    return rawUrl
+  }
+}
+
+export type GoogleAuthStart =
+  | { status: 'redirect' }
+  | { status: 'tokens'; tokens: GoogleOAuthTokens }
+  | { status: 'failed'; error: string }
+
+/**
+ * Démarre la connexion Google par une navigation du navigateur.
+ * Un `fetch` échoue : la réponse est une redirection vers Google, que CORS
+ * et Safari (`redirect: manual`) refusent de lire. Le clic n’aboutit alors
+ * qu’au message « Impossible de démarrer la connexion Google ».
+ */
+export async function beginGoogleAuth(options?: {
+  redirect?: string | null
+  role?: string | null
+  email?: string | null
+}): Promise<GoogleAuthStart> {
+  stashGoogleOAuthReturn({
+    redirect: options?.redirect ?? null,
+    role: options?.role ?? null,
+  })
+  markGoogleOAuthPending()
+  const url = withGoogleLoginHint(getGoogleAuthRedirectUrl(), options?.email)
+  if (!url) {
+    clearGoogleOAuthPending()
+    return { status: 'failed', error: 'Lien Google indisponible. Réessayez.' }
+  }
+  try {
+    window.location.assign(url)
+    return { status: 'redirect' }
+  } catch {
+    clearGoogleOAuthPending()
+    return { status: 'failed', error: 'Impossible de démarrer la connexion Google.' }
+  }
+}
+
 /**
  * Demande le lien OAuth au backend (Location / en-têtes).
  * Si la réponse contient déjà un token (session déjà OK), le renvoie.

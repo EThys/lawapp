@@ -11,6 +11,9 @@ export interface UserDto {
   /** Variantes de champs parfois renvoyées par le backend login. */
   isPremium?: boolean
   isCertified?: boolean
+  /** Origine du compte. `GOOGLE_ACCOUNT` = inscription Google, pas de mot de passe. */
+  from_service?: string | null
+  fromService?: string | null
 }
 
 export interface BackendRegisterResponse {

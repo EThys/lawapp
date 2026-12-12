@@ -23,6 +23,7 @@ import {
   INTENDED_ROLE_KEY,
 } from '@/config/features'
 import { loginApi, registerApi, changePasswordApi, recoverUserApi, certifyUserApi, deleteAccountApi, refreshTokenApi } from '@/api/auth'
+import { GOOGLE_ACCOUNT_LOGIN_MESSAGE, isGoogleAccountService } from '@/utils/googleAccount'
 import { updateActiveWorkspace } from '@/api/me'
 import { resetForgottenPassword as resetForgottenPasswordApi } from '@/api/passwordReset'
 import { fetchSessionMe } from '@/api/me'
@@ -67,7 +68,7 @@ const SESSION_KEY = 'lawapp_session'
 
 export type LoginResult =
   | { ok: true; role: SessionRole; needsProfile: boolean }
-  | { ok: false; error: string }
+  | { ok: false; error: string; googleAccount?: boolean }
 
 function loadUsers(): User[] {
   try {
@@ -896,6 +897,11 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     try {
       const data = await loginApi(payload.email, payload.password)
+      if (isGoogleAccountService(data)) {
+        localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem(REFRESH_TOKEN_KEY)
+        return { ok: false, error: GOOGLE_ACCOUNT_LOGIN_MESSAGE, googleAccount: true }
+      }
       localStorage.setItem(TOKEN_KEY, data.token)
 
       const profile = normalizeMemberProfile(data.member.profile)
@@ -934,8 +940,13 @@ export const useAuthStore = defineStore('auth', () => {
         needsProfile,
       }
     } catch (e) {
+      const err = e as { status?: number; data?: unknown; message?: string }
+      if (isGoogleAccountService(err.data)) {
+        localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem(REFRESH_TOKEN_KEY)
+        return { ok: false, error: GOOGLE_ACCOUNT_LOGIN_MESSAGE, googleAccount: true }
+      }
       if (import.meta.env.DEV) {
-        const err = e as { status?: number; data?: unknown; message?: string }
         console.error('[LawApp] login failed', {
           status: err.status,
           data: err.data,
