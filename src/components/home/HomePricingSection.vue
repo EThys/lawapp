@@ -96,30 +96,24 @@ function isFeatured(offer: OfferView, list: OfferView[]) {
   return mid?.id === offer.id
 }
 
-/** Tous les packs donnent le même accès ; seule la durée / le prix diffère.
- *  Le plan à 40 $ n’inclut pas le support prioritaire. */
-function featureRows(offer: OfferView, _index: number, _list: OfferView[]): FeatureRow[] {
-  const rows: FeatureRow[] =
-    audience.value === 'TEACHER'
-      ? [
-          { label: 'Évaluations actives', value: 'Illimité' },
-          { label: 'Diffusion par code', value: true },
-          { label: 'Suivi & correction', value: true },
-          { label: 'Analytics détaillés', value: true },
-          { label: 'Exports des résultats', value: true },
-        ]
-      : [
-          { label: 'Sessions accessibles', value: 'Illimité' },
-          { label: 'Historique des passages', value: true },
-          { label: 'Résultats détaillés', value: true },
-          { label: 'Droit Ludique & quiz', value: true },
-          { label: 'Rappels & calendrier', value: true },
-        ]
-
-  if (Number(offer.priceUsd) !== 40) {
-    rows.push({ label: 'Support prioritaire', value: true })
+/** Tous les packs donnent le même accès ; seule la durée / le prix diffère. */
+function featureRows(_offer: OfferView, _index: number, _list: OfferView[]): FeatureRow[] {
+  if (audience.value === 'TEACHER') {
+    return [
+      { label: 'Évaluations actives', value: 'Illimité' },
+      { label: 'Diffusion par code', value: true },
+      { label: 'Suivi & correction', value: true },
+      { label: 'Analytics détaillés', value: true },
+      { label: 'Exports des résultats', value: true },
+    ]
   }
-  return rows
+  return [
+    { label: 'Sessions accessibles', value: 'Illimité' },
+    { label: 'Historique des passages', value: true },
+    { label: 'Résultats détaillés', value: true },
+    { label: 'Droit Ludique & quiz', value: true },
+    { label: 'Rappels & calendrier', value: true },
+  ]
 }
 
 async function loadOffers() {
