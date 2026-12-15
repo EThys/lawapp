@@ -5,6 +5,8 @@ import { useDocumentStore } from '@/stores/documents'
 import { useCategoryStore } from '@/stores/categories'
 import { useAuthStore } from '@/stores/auth'
 import { isApiEnabled } from '@/config/features'
+import { canPublishContent } from '@/utils/platformAccess'
+import { RESOURCE_KIND_LABELS } from '@/api/documents'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -20,12 +22,18 @@ const auth = useAuthStore()
 const title = ref('')
 const description = ref('')
 const typeDocument = ref('')
+const resourceKind = ref('LIVRE')
 const categoryId = ref('')
 const fileBook = ref('')
+const pdfFile = ref<File | null>(null)
+const coverFile = ref<File | null>(null)
 const backGroundImage = ref('')
-const price = ref('0')
+const price = ref('')
+const showPrice = ref(false)
 const error = ref('')
 const saving = ref(false)
+
+const canPublish = computed(() => canPublishContent(auth.currentUser))
 
 const typeOptions = computed(() =>
   docStore.typeDocuments
@@ -34,6 +42,10 @@ const typeOptions = computed(() =>
       value: String(t.id),
       label: t.titre?.trim() || `Type ${t.id}`,
     })),
+)
+
+const resourceKindOptions = computed(() =>
+  Object.entries(RESOURCE_KIND_LABELS).map(([value, label]) => ({ value, label })),
 )
 
 const categoryOptions = computed(() =>
@@ -50,24 +62,46 @@ onMounted(() => {
   }
 })
 
+function onPdfSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  pdfFile.value = input.files?.[0] ?? null
+}
+
+function onCoverSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  coverFile.value = input.files?.[0] ?? null
+}
+
 async function handleSubmit() {
   dismissKeyboard()
   error.value = ''
+  if (!canPublish.value) {
+    error.value = 'Seuls les partenaires et les administrateurs peuvent publier.'
+    return
+  }
   const missing: string[] = []
   if (!title.value.trim()) missing.push('Titre')
+  if (!description.value.trim()) missing.push('Description')
+  if (!pdfFile.value && !fileBook.value.trim()) missing.push('Fichier PDF ou lien')
   if (missing.length) {
     error.value = missingFieldsMessage(missing)
     return
   }
 
   saving.value = true
+  const priceNum =
+    showPrice.value && price.value.trim() !== '' ? Number(price.value) : undefined
   const result = await docStore.create({
     title: title.value,
     description: description.value,
     typeDocument: typeDocument.value ? Number(typeDocument.value) : undefined,
+    resourceKind: resourceKind.value || undefined,
     fileBook: fileBook.value || undefined,
     backGroundImage: backGroundImage.value || undefined,
-    price: Number(price.value) || 0,
+    price: Number.isFinite(priceNum as number) ? (priceNum as number) : null,
+    is_view: showPrice.value,
+    pdfFile: pdfFile.value ?? undefined,
+    coverFile: coverFile.value ?? undefined,
     userId: auth.currentUser?.apiUserId,
   })
 
@@ -104,6 +138,16 @@ async function handleSubmit() {
         Mode API requis pour publier un document.
       </div>
 
+      <div
+        v-else-if="!canPublish"
+        class="p-4 border border-warning/30 bg-warning/5 text-sm text-ink space-y-2"
+      >
+        <p class="font-medium">Publication réservée</p>
+        <p class="text-ink-muted">
+          Seuls les partenaires et les administrateurs peuvent publier dans la bibliothèque.
+        </p>
+      </div>
+
       <form v-else class="space-y-4 border border-line bg-white p-5" novalidate @submit.prevent="handleSubmit">
         <AppInput v-model="title" label="Titre" required placeholder="Ex. Code civil annoté" />
         <AppTextarea
@@ -111,6 +155,7 @@ async function handleSubmit() {
           label="Description"
           placeholder="Résumé du document…"
           :rows="3"
+          required
         />
         <AppSelect
           v-if="typeOptions.length"
@@ -120,24 +165,50 @@ async function handleSubmit() {
           placeholder="Choisir un type"
         />
         <AppSelect
+          v-model="resourceKind"
+          label="Genre (resourceKind)"
+          :options="resourceKindOptions"
+          placeholder="Choisir"
+        />
+        <AppSelect
           v-if="categoryOptions.length"
           v-model="categoryId"
           label="Catégorie"
           :options="categoryOptions"
           placeholder="Optionnel"
         />
+
+        <div>
+          <label class="block text-sm font-medium text-ink mb-1.5">Fichier PDF</label>
+          <input type="file" accept="application/pdf,.pdf" @change="onPdfSelected" />
+          <p class="mt-1 text-xs text-ink-faint">Recommandé : upload multipart vers l’API.</p>
+        </div>
         <AppInput
           v-model="fileBook"
-          label="Fichier / lien"
-          placeholder="URL ou référence du fichier"
-          hint="Champ fileBook envoyé à l’API."
+          label="Ou lien fichier (fileBook)"
+          placeholder="URL déjà hébergée"
         />
+        <div>
+          <label class="block text-sm font-medium text-ink mb-1.5">Couverture (optionnel)</label>
+          <input type="file" accept="image/*" @change="onCoverSelected" />
+        </div>
         <AppInput
           v-model="backGroundImage"
-          label="Image de couverture"
+          label="Ou URL couverture"
           placeholder="URL de l’image"
         />
-        <AppInput v-model="price" label="Prix" type="number" placeholder="0" />
+
+        <label class="flex items-center gap-2 text-sm text-ink">
+          <input v-model="showPrice" type="checkbox" class="rounded border-line" />
+          Afficher le prix (`is_view`)
+        </label>
+        <AppInput
+          v-if="showPrice"
+          v-model="price"
+          label="Prix (optionnel)"
+          type="number"
+          placeholder="15000"
+        />
 
         <div v-if="error" class="flex items-start gap-2.5 p-3 bg-danger-bg border border-danger/20 text-sm text-danger">
           <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />

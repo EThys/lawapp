@@ -4,6 +4,7 @@ import {
   listDocuments,
   getDocumentById,
   createDocument,
+  uploadDocument,
   listTypeDocuments,
 } from '@/api/documents'
 import type { DocumentEntity, DocumentRequest, TypeDocumentEntity } from '@/api/types'
@@ -30,10 +31,10 @@ export const useDocumentStore = defineStore('documents', () => {
   const error = ref<string | null>(null)
 
   const activeDocuments = computed(() =>
-    documents.value.filter((d) => d.active !== false),
+    documents.value.filter((d) => d.active !== false && d.isActive !== false),
   )
 
-  async function fetchList(): Promise<DocumentEntity[]> {
+  async function fetchList(resourceKind?: string): Promise<DocumentEntity[]> {
     if (!isApiEnabled()) {
       error.value = 'Mode API désactivé.'
       return []
@@ -41,7 +42,9 @@ export const useDocumentStore = defineStore('documents', () => {
     loading.value = true
     error.value = null
     try {
-      documents.value = await listDocuments()
+      documents.value = await listDocuments(
+        resourceKind?.trim() ? { resourceKind: resourceKind.trim() } : undefined,
+      )
       return documents.value
     } catch (e) {
       error.value = extractApiError(e)
@@ -87,7 +90,11 @@ export const useDocumentStore = defineStore('documents', () => {
   }
 
   async function create(
-    payload: Omit<DocumentRequest, 'userId'> & { userId?: number },
+    payload: Omit<DocumentRequest, 'userId'> & {
+      userId?: number
+      pdfFile?: File
+      coverFile?: File
+    },
   ): Promise<{ ok: true; document: DocumentEntity } | { ok: false; error: string }> {
     if (!isApiEnabled()) {
       return { ok: false, error: 'Disponible uniquement en mode API.' }
@@ -103,29 +110,53 @@ export const useDocumentStore = defineStore('documents', () => {
     loading.value = true
     error.value = null
     try {
-      const body: DocumentRequest = {
-        userId,
-        title,
-        description: payload.description?.trim() || title,
-        typeDocument: payload.typeDocument,
-        backGroundImage: payload.backGroundImage?.trim() || undefined,
-        fileBook: payload.fileBook?.trim() || undefined,
-        price: payload.price ?? 0,
-        deviseId: payload.deviseId,
+      const showPrice = payload.is_view === true || payload.isView === true
+      let created: DocumentEntity | null = null
+
+      if (payload.pdfFile) {
+        const form = new FormData()
+        form.append('title', title)
+        form.append('description', payload.description?.trim() || title)
+        form.append('fileBook', payload.pdfFile)
+        if (payload.coverFile) form.append('backGroundImage', payload.coverFile)
+        if (payload.typeDocument != null) form.append('typeDocument', String(payload.typeDocument))
+        if (payload.resourceKind) form.append('resourceKind', payload.resourceKind)
+        if (showPrice && payload.price != null) form.append('price', String(payload.price))
+        if (payload.deviseId != null) form.append('deviseId', String(payload.deviseId))
+        form.append('is_view', showPrice ? 'true' : 'false')
+        form.append('isView', showPrice ? 'true' : 'false')
+        created = await uploadDocument(form)
+      } else {
+        const body: DocumentRequest = {
+          userId,
+          title,
+          description: payload.description?.trim() || title,
+          typeDocument: payload.typeDocument,
+          resourceKind: payload.resourceKind,
+          backGroundImage: payload.backGroundImage?.trim() || undefined,
+          fileBook: payload.fileBook?.trim() || undefined,
+          price: showPrice ? (payload.price ?? null) : null,
+          deviseId: payload.deviseId,
+          is_view: showPrice,
+          isView: showPrice,
+        }
+        created = await createDocument(body)
       }
-      const created = await createDocument(body)
+
       if (!created?.id) {
-        // Création OK mais réponse partielle : resynchroniser la liste.
         await fetchList()
         const matched = documents.value.find((d) => d.title === title)
         if (matched) {
           current.value = matched
           return { ok: true, document: matched }
         }
-        return { ok: false, error: 'Document créé, mais la confirmation est incomplète. Actualisez la page.' }
+        return {
+          ok: false,
+          error: 'Document créé, mais la confirmation est incomplète. Actualisez la page.',
+        }
       }
       current.value = created
-      const idx = documents.value.findIndex((d) => d.id === created.id)
+      const idx = documents.value.findIndex((d) => d.id === created!.id)
       if (idx >= 0) documents.value[idx] = created
       else documents.value.unshift(created)
       return { ok: true, document: created }
