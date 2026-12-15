@@ -55,7 +55,7 @@ const slides = LEGAL_FEED.slice(0, 5).map((item, i) => ({
 
                 <div class="phone-reel__brand">
                   <Scale class="w-3 h-3" />
-                  <span>Droit Ludique</span>
+                  <span>Fil d'actualité</span>
                 </div>
 
                 <aside class="phone-reel__actions">
