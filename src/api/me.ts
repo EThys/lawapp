@@ -1,11 +1,41 @@
-import { apiGet, apiPut } from '@/api/http'
+import { apiGet, apiPut, httpFetch } from '@/api/http'
 import type { HttpError } from '@/api/http'
+import { apiPath } from '@/config/api'
 
 export type SessionWorkspaceRole = 'teacher' | 'student'
 
 /** GET /api/v1/protected/me - profil session (user, teacher, student, affiliations). */
 export async function fetchSessionMe(): Promise<unknown> {
   return apiGet<unknown>('protected/me')
+}
+
+/**
+ * PUT/POST /api/v1/protected/me/image
+ * multipart : champ `image` ou `file` ; JSON : `{ image }` / `{ images }` / `{ avatar }` / `{ url }`.
+ */
+export async function uploadMyImage(file: File): Promise<unknown> {
+  const form = new FormData()
+  form.append('image', file)
+  form.append('file', file)
+  try {
+    return await httpFetch<unknown>(apiPath('protected/me/image'), {
+      method: 'PUT',
+      body: form,
+    })
+  } catch (e) {
+    const status = (e as HttpError)?.status
+    if (status === 405 || status === 404) {
+      return httpFetch<unknown>(apiPath('protected/me/image'), {
+        method: 'POST',
+        body: form,
+      })
+    }
+    throw e
+  }
+}
+
+export async function updateMyImageUrl(imageUrl: string): Promise<unknown> {
+  return apiPut<unknown>('protected/me/image', { image: imageUrl })
 }
 
 function isMissingEndpoint(err: unknown): boolean {

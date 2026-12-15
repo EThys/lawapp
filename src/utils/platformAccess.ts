@@ -75,3 +75,11 @@ export function canAccessPlatformAdmin(user: User | null | undefined): boolean {
 export function canAccessInstitutionPortal(user: User | null | undefined): boolean {
   return getInstitutionMemberships(user).length > 0
 }
+
+/** Publier contenu / document bibliothèque : partenaire OU admin. */
+export function canPublishContent(user: User | null | undefined): boolean {
+  if (!user) return false
+  if (user.isPartner === true || user.isAdmin === true) return true
+  if (isSuperAdmin(user)) return true
+  return false
+}

@@ -37,7 +37,7 @@ export type LawAppHttpLogEntry = {
 
 declare global {
   interface Window {
-    /** Dernières requêtes fetch LawApp (dev) - tapez `lawappNetwork()` dans la console. */
+    /** Dernières requêtes fetch LawApp50 (dev) - tapez `lawappNetwork()` dans la console. */
     __lawappHttpLog?: LawAppHttpLogEntry[]
     lawappNetwork?: () => LawAppHttpLogEntry[]
   }
@@ -54,7 +54,7 @@ function pushHttpLog(entry: LawAppHttpLogEntry) {
 function logRequest(method: string, url: string) {
   if (import.meta.env.DEV) {
     pushHttpLog({ at: new Date().toISOString(), method, url })
-    console.info(`[LawApp HTTP] ${method} ${url}`)
+    console.info(`[LawApp50 HTTP] ${method} ${url}`)
   }
 }
 
@@ -68,10 +68,40 @@ function logResponse(method: string, url: string, status: number, data?: unknown
       pushHttpLog({ at: new Date().toISOString(), method, url, status })
     }
     if (status >= 400) {
-      console.warn(`[LawApp HTTP] ${status} ${method} ${url}`, data)
+      console.warn(`[LawApp50 HTTP] ${status} ${method} ${url}`, data)
     } else {
-      console.info(`[LawApp HTTP] ${status} ${method} ${url}`)
+      console.info(`[LawApp50 HTTP] ${status} ${method} ${url}`)
     }
+  }
+}
+
+export const ACCOUNT_DEACTIVATED_FLAG = 'lawapp_account_deactivated'
+
+function apiErrorCode(data: unknown): string {
+  if (!data || typeof data !== 'object') return ''
+  const code = (data as { code?: unknown }).code
+  return typeof code === 'string' ? code.trim().toUpperCase() : ''
+}
+
+export function clearLocalSessionTokens() {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
+  localStorage.removeItem('lawapp_user')
+}
+
+function redirectToLoginAfterDeactivation() {
+  clearLocalSessionTokens()
+  try {
+    sessionStorage.setItem(ACCOUNT_DEACTIVATED_FLAG, '1')
+  } catch {
+    /* ignore */
+  }
+  if (typeof window === 'undefined') return
+  const target =
+    '/login?message=' +
+    encodeURIComponent('Compte désactivé. Reconnectez-vous pour le réactiver.')
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.assign(target)
   }
 }
 
@@ -81,7 +111,8 @@ function buildHeaders(options: FetchOptions): Headers {
     headers.set('X-LawApp-Client', '1')
   }
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')
-  if (options.body != null && !headers.has('Content-Type')) {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (options.body != null && !isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
   if (!options.skipAuth) {
@@ -89,6 +120,12 @@ function buildHeaders(options: FetchOptions): Headers {
     if (token) headers.set('Authorization', `Bearer ${token}`)
   }
   return headers
+}
+
+function encodeBody(body: unknown): BodyInit | undefined {
+  if (body == null) return undefined
+  if (typeof FormData !== 'undefined' && body instanceof FormData) return body
+  return JSON.stringify(body)
 }
 
 async function tryRefreshToken(): Promise<boolean> {
@@ -105,7 +142,13 @@ async function tryRefreshToken(): Promise<boolean> {
       accessToken?: string
       refreshToken?: string
       token?: string
+      code?: string
+      message?: string
     } | null
+    if (res.status === 403 && apiErrorCode(data) === 'ACCOUNT_DEACTIVATED') {
+      redirectToLoginAfterDeactivation()
+      return false
+    }
     if (!res.ok || !data) return false
     const accessToken = data.accessToken ?? data.token
     if (!accessToken) return false
@@ -129,11 +172,11 @@ export async function httpFetch<T>(url: string, options: FetchOptions = {}): Pro
         ...rest,
         method,
         headers: buildHeaders(options),
-        body: body != null ? JSON.stringify(body) : undefined,
+        body: encodeBody(body),
       })
     } catch (networkErr) {
       if (import.meta.env.DEV) {
-        console.error(`[LawApp HTTP] network fail ${method} ${url}`, networkErr)
+        console.error(`[LawApp50 HTTP] network fail ${method} ${url}`, networkErr)
       }
       const err = new Error(
         networkErr instanceof Error ? networkErr.message : 'Failed to fetch',
@@ -143,12 +186,21 @@ export async function httpFetch<T>(url: string, options: FetchOptions = {}): Pro
     const data = await parseBody(res)
     logResponse(method, url, res.status, data)
 
+    if (
+      (res.status === 403 || res.status === 401) &&
+      apiErrorCode(data) === 'ACCOUNT_DEACTIVATED'
+    ) {
+      redirectToLoginAfterDeactivation()
+      const err = new Error('ACCOUNT_DEACTIVATED') as HttpError
+      err.status = res.status
+      err.data = data
+      throw err
+    }
+
     if (res.status === 401 && !skipAuth && !retry) {
       const refreshed = await tryRefreshToken()
       if (refreshed) return run(true)
-      localStorage.removeItem(TOKEN_KEY)
-      localStorage.removeItem(REFRESH_TOKEN_KEY)
-      localStorage.removeItem('lawapp_user')
+      clearLocalSessionTokens()
     }
 
     if (!res.ok) {
@@ -166,12 +218,33 @@ export async function httpFetch<T>(url: string, options: FetchOptions = {}): Pro
 
 export function extractApiError(e: unknown): string {
   const err = e as HttpError & {
-    response?: { data?: { message?: string; error?: string }; status?: number }
+    response?: { data?: { message?: string; error?: string; code?: string }; status?: number }
     message?: string
   }
   const data = (err.data ?? err.response?.data) as
-    | { message?: string; error?: string; errors?: string[] | Record<string, string> }
+    | {
+        message?: string
+        error?: string
+        code?: string
+        errors?: string[] | Record<string, string>
+      }
     | undefined
+  const code = (data?.code ?? '').toString().trim().toUpperCase()
+  if (code === 'ACCOUNT_DEACTIVATED' || err.message === 'ACCOUNT_DEACTIVATED') {
+    return 'Compte désactivé. Reconnectez-vous pour le réactiver.'
+  }
+  if (code === 'PUBLISH_FORBIDDEN') {
+    return (
+      data?.message?.trim() ||
+      'Seuls les partenaires et les administrateurs peuvent publier.'
+    )
+  }
+  if (code === 'EVALUATION_CLOSED') {
+    return data?.message?.trim() || "Cette évaluation n'est plus visible."
+  }
+  if (code === 'GOOGLE_TOKEN_INVALID') {
+    return data?.message?.trim() || 'Connexion Google invalide. Réessayez.'
+  }
   if (Array.isArray(data?.errors) && data.errors.length) {
     return sanitizeUserFacingError(data.errors.join(' '))
   }

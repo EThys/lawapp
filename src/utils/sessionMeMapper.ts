@@ -175,6 +175,27 @@ export function mergeSessionMeIntoUser(base: User, payload: unknown): User {
     premium:
       base.premium ??
       (userNode.premium === true || userNode.isPremium === true),
+    isPartner:
+      userNode.is_partner === true ||
+      userNode.isPartner === true ||
+      root.is_partner === true ||
+      root.isPartner === true ||
+      base.isPartner === true,
+    isAdmin:
+      root.is_admin === true ||
+      root.is_superadmin === true ||
+      userNode.is_admin === true ||
+      base.isAdmin === true,
+    image:
+      pickString(userNode, 'image', 'images', 'avatar') ||
+      pickString(root, 'image', 'images') ||
+      base.image ||
+      null,
+    images:
+      pickString(userNode, 'images', 'image', 'avatar') ||
+      pickString(root, 'images', 'image') ||
+      base.images ||
+      null,
     teacherInstitutionAffiliation: teacherAffiliation ?? base.teacherInstitutionAffiliation,
     studentAcademicAffiliation: academicPath ?? base.studentAcademicAffiliation,
     studentInstitutionAffiliation: academicPath

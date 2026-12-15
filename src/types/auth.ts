@@ -50,6 +50,13 @@ export interface User {
   city?: string
   certified?: boolean
   premium?: boolean
+  /** Partenaire publication contenu / bibliothèque. */
+  isPartner?: boolean
+  /** Admin session (login /me). */
+  isAdmin?: boolean
+  /** Avatar : lire `image` ou `images`. */
+  image?: string | null
+  images?: string | null
   /** Backend : super admin plateforme (sinon dérivé de certified en démo). */
   platformRole?: PlatformRole
   /** Rôles dans un ou plusieurs établissements partenaires. */

@@ -75,7 +75,36 @@ export const useAccountSettingsStore = defineStore('accountSettings', () => {
         appToast.error(result.error)
         return { ok: false, error: result.error }
       }
-      const message = result.message ?? 'Compte supprimé.'
+      const message = result.message ?? 'Compte désactivé avec succès.'
+      appToast.success(message)
+      resetDeleteForm()
+      return { ok: true, redirectMessage: message }
+    } finally {
+      deleteLoading.value = false
+    }
+  }
+
+  async function deactivateAccount(): Promise<
+    { ok: true; redirectMessage: string } | { ok: false; error: string }
+  > {
+    deleteError.value = ''
+    if (!isApiEnabled()) {
+      const msg = 'Mode API désactivé.'
+      deleteError.value = msg
+      return { ok: false, error: msg }
+    }
+    deleteLoading.value = true
+    try {
+      const auth = useAuthStore()
+      const result = await auth.deactivateAccount()
+      if (!result.ok) {
+        deleteError.value = result.error
+        appToast.error(result.error)
+        return { ok: false, error: result.error }
+      }
+      const message =
+        result.message ??
+        'Votre compte a été désactivé. Connectez-vous à nouveau pour le réactiver.'
       appToast.success(message)
       resetDeleteForm()
       return { ok: true, redirectMessage: message }
@@ -97,5 +126,6 @@ export const useAccountSettingsStore = defineStore('accountSettings', () => {
     resetDeleteForm,
     changePassword,
     deleteAccount,
+    deactivateAccount,
   }
 })
