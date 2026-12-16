@@ -49,14 +49,14 @@ async function bootstrap() {
       return rows
     }
     console.info(
-      `[LawApp] Mode API · base ${resolveApiBase()} · auth ${resolveAuthBase() || '(same-origin /auth)'}`,
+      `[LawApp50] Mode API · base ${resolveApiBase()} · auth ${resolveAuthBase() || '(same-origin /auth)'}`,
     )
     console.info(
-      '[LawApp] DevTools Network : filtrez par « /api » ou « Fetch/XHR », pas « lawapp » (les URLs sont en localhost via proxy Vite). Console : lawappNetwork()',
+      '[LawApp50] DevTools Network : filtrez par « /api » ou « Fetch/XHR », pas « lawapp » (les URLs sont en localhost via proxy Vite). Console : lawappNetwork()',
     )
   }
   if (import.meta.env.DEV && !isApiEnabled()) {
-    console.warn('[LawApp] VITE_USE_API=false - aucun appel HTTP backend (données démo locales).')
+    console.warn('[LawApp50] VITE_USE_API=false - aucun appel HTTP backend (données démo locales).')
   }
   if (!isApiEnabled()) {
     await seedDemoData()
@@ -66,15 +66,24 @@ async function bootstrap() {
   // Au cas où l’URL aurait encore des params OAuth (HMR / ordre de boot).
   captureAndStripOAuthParamsFromUrl()
 
+  if ('scrollRestoration' in history) {
+    history.scrollRestoration = 'manual'
+  }
+
   const app = createApp(App)
   app.config.errorHandler = (err, _instance, info) => {
-    console.error('[LawApp] Erreur Vue:', err, info)
+    console.error('[LawApp50] Erreur Vue:', err, info)
     hideBootSplash()
   }
   app.directive('reveal', vReveal)
+  const { setupFontAwesome } = await import('@/plugins/fontawesome')
+  setupFontAwesome(app)
   app.use(createPinia())
   app.use(router)
   await router.isReady()
+  if (!router.currentRoute.value.hash) {
+    window.scrollTo(0, 0)
+  }
   app.mount('#app')
   requestAnimationFrame(hideBootSplash)
 }
@@ -88,7 +97,7 @@ function bootApp() {
 
   bootstrap()
     .catch((err) => {
-      console.error('[LawApp] Échec au démarrage:', err)
+      console.error('[LawApp50] Échec au démarrage:', err)
       showBootError(bootStartFailedMessage())
     })
     .finally(() => window.clearTimeout(bootTimeout))

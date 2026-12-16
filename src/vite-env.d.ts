@@ -11,3 +11,11 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+declare module 'vue' {
+  export interface GlobalComponents {
+    FontAwesomeIcon: (typeof import('@fortawesome/vue-fontawesome'))['FontAwesomeIcon']
+  }
+}
+
+export {}

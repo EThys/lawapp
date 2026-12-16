@@ -14,6 +14,9 @@
     "publish:libre-eval": "node scripts/publish-libre-evaluation.mjs"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-svg-core": "^7.3.1",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
+    "@fortawesome/vue-fontawesome": "^3.3.3",
     "@lucide/vue": "^1.17.0",
     "@vueuse/core": "^14.3.0",
     "axios": "^1.18.1",
