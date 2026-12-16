@@ -459,7 +459,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <DashboardPage>
+  <DashboardPage class="student-dash">
     <DashboardSection spacing="loose" variant="intro">
       <WorkspaceQualityPrompt
         v-if="!auth.hasTeacherQuality"
@@ -471,7 +471,7 @@ onUnmounted(() => {
       <p
         v-if="parcoursPending"
         v-reveal="97"
-        class="mb-4 text-xs text-ink-muted leading-relaxed"
+        class="mb-4 text-xs text-ink-muted leading-relaxed rounded-md border border-warning/25 bg-warning-bg/60 px-3 py-2.5"
       >
         {{ STUDENT_PARCOURS_PENDING_BANNER }}
         <RouterLink to="/student/profile" class="font-medium text-accent hover:underline">
@@ -479,13 +479,16 @@ onUnmounted(() => {
         </RouterLink>
       </p>
 
-      <div v-reveal="100" class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 sm:gap-6">
+      <div
+        v-reveal="100"
+        class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+      >
         <div class="min-w-0 flex-1">
           <p class="label-caps mb-2">Espace étudiant</p>
           <h1 class="font-display text-2xl sm:text-3xl text-brand-dark tracking-tight break-words">
             Bonjour, {{ auth.currentUser?.firstName }}
           </h1>
-          <p class="mt-1 text-sm text-ink-muted">
+          <p class="mt-1 text-sm text-ink-muted break-words">
             {{ auth.currentUser?.institution || auth.currentUser?.email }}
             <span v-if="auth.currentUser?.studentId" class="text-ink-faint">
               · {{ auth.currentUser.studentId }}
@@ -493,64 +496,75 @@ onUnmounted(() => {
           </p>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-          <RouterLink to="/student/calendar" class="w-full sm:w-auto">
-            <AppButton variant="outline" class="w-full sm:w-auto">
-              <CalendarDays class="w-4 h-4" />
-              Calendrier
-            </AppButton>
-          </RouterLink>
-          <RouterLink to="/student/history" class="w-full sm:w-auto">
-            <AppButton variant="outline" class="w-full sm:w-auto">
-              <History class="w-4 h-4" />
-              Mon historique
-            </AppButton>
-          </RouterLink>
-
-          <div ref="notificationsRef" class="relative w-full sm:w-auto">
-        <AppButton variant="outline" class="w-full sm:w-auto" @click.stop="showNotifications = !showNotifications">
-          <Bell class="w-4 h-4" />
-          Notifications
-          <span
-            v-if="unreadNotifications > 0"
-            class="ml-1 inline-flex items-center justify-center min-w-5 h-5 px-1 text-xs font-semibold bg-accent text-white rounded-full"
+        <div class="student-dash__hero-actions">
+          <RouterLink
+            to="/student/calendar"
+            class="student-dash__icon-action"
+            title="Calendrier"
           >
-            {{ unreadNotifications }}
-          </span>
-        </AppButton>
+            <CalendarDays class="w-5 h-5" aria-hidden="true" />
+            <span class="student-dash__icon-action-label">Calendrier</span>
+          </RouterLink>
+          <RouterLink
+            to="/student/history"
+            class="student-dash__icon-action"
+            title="Historique"
+          >
+            <History class="w-5 h-5" aria-hidden="true" />
+            <span class="student-dash__icon-action-label">Historique</span>
+          </RouterLink>
 
-        <div
-          v-if="showNotifications"
-          class="absolute right-0 left-0 sm:left-auto mt-2 w-full sm:w-80 max-h-[min(70dvh,24rem)] flex flex-col bg-white border border-line shadow-lg z-30 rounded-sm"
-        >
-          <div class="flex items-center justify-between px-4 py-3 border-b border-line">
-            <p class="text-sm font-medium text-ink">Notifications</p>
+          <div ref="notificationsRef" class="relative">
             <button
-              v-if="unreadNotifications > 0"
               type="button"
-              class="text-xs text-accent hover:text-accent-hover"
-              @click="markAllNotificationsRead"
+              class="student-dash__icon-action"
+              title="Notifications"
+              :aria-expanded="showNotifications"
+              @click.stop="showNotifications = !showNotifications"
             >
-              Tout marquer lu
+              <Bell class="w-5 h-5" aria-hidden="true" />
+              <span class="student-dash__icon-action-label">Notifs</span>
+              <span
+                v-if="unreadNotifications > 0"
+                class="student-dash__notif-dot"
+                aria-hidden="true"
+              >
+                {{ unreadNotifications > 9 ? '9+' : unreadNotifications }}
+              </span>
             </button>
-          </div>
-          <div v-if="myNotifications.length === 0" class="px-4 py-8 text-sm text-ink-muted text-center">
-            Aucune notification.
-          </div>
-          <div v-else class="max-h-72 overflow-y-auto divide-y divide-line">
-            <button
-              v-for="notif in myNotifications.slice(0, 10)"
-              :key="notif.id"
-              type="button"
-              class="w-full text-left px-4 py-3 hover:bg-paper/80 transition-colors"
-              :class="{ 'bg-accent-light/40': !notif.read }"
-              @click="openNotification(notif.id, notif.link)"
+
+            <div
+              v-if="showNotifications"
+              class="student-dash__notif-panel"
             >
-              <p class="text-sm font-medium text-ink">{{ notif.title }}</p>
-              <p class="text-xs text-ink-muted mt-1 line-clamp-2">{{ notif.body }}</p>
-            </button>
-          </div>
-        </div>
+              <div class="flex items-center justify-between px-4 py-3 border-b border-line">
+                <p class="text-sm font-medium text-ink">Notifications</p>
+                <button
+                  v-if="unreadNotifications > 0"
+                  type="button"
+                  class="text-xs text-accent hover:text-accent-hover min-h-11 px-2"
+                  @click="markAllNotificationsRead"
+                >
+                  Tout marquer lu
+                </button>
+              </div>
+              <div v-if="myNotifications.length === 0" class="px-4 py-8 text-sm text-ink-muted text-center">
+                Aucune notification.
+              </div>
+              <div v-else class="max-h-[min(50dvh,18rem)] overflow-y-auto divide-y divide-line">
+                <button
+                  v-for="notif in myNotifications.slice(0, 10)"
+                  :key="notif.id"
+                  type="button"
+                  class="w-full text-left px-4 py-3 hover:bg-paper/80 transition-colors min-h-11"
+                  :class="{ 'bg-accent-light/40': !notif.read }"
+                  @click="openNotification(notif.id, notif.link)"
+                >
+                  <p class="text-sm font-medium text-ink">{{ notif.title }}</p>
+                  <p class="text-xs text-ink-muted mt-1 line-clamp-2">{{ notif.body }}</p>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -564,13 +578,106 @@ onUnmounted(() => {
           <AppStatCard :value="stats.completed" label="Terminées" :icon="ClipboardList" :delay="1" />
           <AppStatCard
             :value="stats.average ?? 0"
-            :label="stats.average !== null ? 'Moyenne' : 'Moyenne (n/a)'"
+            :label="stats.average !== null ? 'Moyenne' : 'Moyenne'"
             suffix="%"
             :icon="Target"
             :delay="2"
           />
         </template>
       </div>
+    </DashboardSection>
+
+    <!-- Code d’accès en premier : action principale étudiant -->
+    <DashboardSection>
+      <AppCard
+        v-reveal="102"
+        title="Rejoindre avec un code"
+        subtitle="Code fourni par votre professeur"
+        hover
+      >
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+            <div class="flex-1 min-w-0">
+              <AppInput
+                v-model="code"
+                label="Code d'accès"
+                placeholder="ABC123 ou EV4"
+                autocomplete="off"
+                @keyup.enter="lookupCode"
+              />
+            </div>
+            <AppButton class="w-full sm:w-auto shrink-0" @click="lookupCode">
+              Vérifier
+            </AppButton>
+          </div>
+
+          <div
+            v-if="scheduleMessage"
+            class="flex items-start gap-2 p-3 sm:p-4 bg-warning-bg border border-warning/20 text-sm text-warning"
+          >
+            <CalendarClock class="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <div>
+              <p class="font-medium">Évaluation pas encore ouverte</p>
+              <p class="mt-1 text-warning/90">{{ scheduleMessage }}</p>
+            </div>
+          </div>
+
+          <div
+            v-if="error"
+            class="flex items-start gap-2 p-3 bg-danger-bg border border-danger/15 text-sm text-danger"
+          >
+            <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <div>
+              {{ error }}
+              <p
+                v-if="error.includes('présents') || error.includes('réseau') || error.includes('présence')"
+                class="mt-2 text-xs"
+              >
+                <RouterLink to="/join/tunnel" class="text-accent font-medium underline">
+                  Pointer ma présence en salle
+                </RouterLink>
+              </p>
+            </div>
+          </div>
+
+          <div
+            v-if="foundEvaluation && profile"
+            class="p-4 bg-accent-light border border-accent/20 space-y-4 animate-scale-in"
+          >
+            <div>
+              <p class="font-medium text-ink">{{ foundEvaluation.title }}</p>
+              <p class="text-xs text-ink-muted mt-1">
+                {{ EVALUATION_TYPE_LABELS[foundEvaluation.type] }} ·
+                {{ formatMinutes(foundEvaluation.durationMinutes) }}
+              </p>
+              <AppBadge v-if="foundEvaluation.presentOnly" variant="warning" class="mt-2">
+                Réservée aux présents
+              </AppBadge>
+            </div>
+            <div class="p-3 bg-white border border-line text-sm space-y-2">
+              <p class="text-xs text-ink-muted uppercase tracking-wide">Votre identité</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <span class="text-ink-faint text-xs">Nom</span>
+                  <p class="font-medium break-words">{{ profile.lastName }}</p>
+                </div>
+                <div>
+                  <span class="text-ink-faint text-xs">Prénom</span>
+                  <p class="font-medium break-words">{{ profile.firstName }}</p>
+                </div>
+                <div class="sm:col-span-2">
+                  <span class="text-ink-faint text-xs">N° étudiant</span>
+                  <p class="font-medium font-mono break-all">{{ profile.studentId }}</p>
+                </div>
+              </div>
+            </div>
+            <AppButton class="w-full" @click="joinEvaluation">
+              Valider et commencer
+              <ArrowRight class="w-4 h-4" />
+            </AppButton>
+          </div>
+        </div>
+      </AppCard>
     </DashboardSection>
 
     <DashboardSection>
@@ -596,6 +703,7 @@ onUnmounted(() => {
             </div>
             <AppButton
               size="sm"
+              class="w-full sm:w-auto shrink-0"
               :disabled="!!evaluationBlockReason(evaluation)"
               @click="startEvaluation(evaluation)"
             >
@@ -625,6 +733,7 @@ onUnmounted(() => {
             </div>
             <AppButton
               size="sm"
+              class="w-full sm:w-auto shrink-0"
               :disabled="!!evaluationBlockReason(evaluation)"
               @click="startEvaluation(evaluation)"
             >
@@ -739,8 +848,8 @@ onUnmounted(() => {
             tone="muted"
           />
         </div>
-        <RouterLink to="/student/history">
-          <AppButton variant="outline" size="sm">
+        <RouterLink to="/student/history" class="inline-flex w-full sm:w-auto">
+          <AppButton variant="outline" size="sm" class="w-full sm:w-auto">
             <History class="w-4 h-4" />
             Voir tout mon historique
           </AppButton>
@@ -821,7 +930,7 @@ onUnmounted(() => {
               <p class="font-mono text-xl sm:text-2xl font-bold text-accent tracking-widest break-all">{{ tunnel.code }}</p>
             </div>
           </div>
-          <AppButton size="sm" @click="openSharedPresence(tunnel.shareCode)">
+          <AppButton size="sm" class="w-full sm:w-auto" @click="openSharedPresence(tunnel.shareCode)">
             Pointer ma présence
             <ArrowRight class="w-4 h-4" />
           </AppButton>
@@ -858,7 +967,7 @@ onUnmounted(() => {
             </div>
             <AppBadge variant="success">Évaluation</AppBadge>
           </div>
-          <AppButton size="sm" @click="startEvaluation(evaluation)">
+          <AppButton size="sm" class="w-full sm:w-auto" @click="startEvaluation(evaluation)">
             Commencer l'évaluation
             <ArrowRight class="w-4 h-4" />
           </AppButton>
@@ -881,196 +990,147 @@ onUnmounted(() => {
     </DashboardSection>
 
     <DashboardSection>
-      <AppCard v-if="myCourses.length > 0" v-reveal="120" title="Ma classe" hover>
-        <div class="card-inset-list">
-          <div
-            v-for="course in myCourses"
-            :key="course.id"
-            class="card-inset-list__item flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-          <div>
-            <p class="font-medium text-ink">{{ course.name }}</p>
-            <p class="text-xs text-ink-muted">{{ course.subject }} · Prof. {{ course.teacherName }}</p>
-          </div>
-          <div class="flex items-center gap-3 flex-wrap">
-            <AppBadge v-if="isPresentToday(course.id)" variant="success">
-              <UserCheck class="w-3 h-3 inline mr-1" />
-              Présent
-            </AppBadge>
-            <AppBadge v-else-if="isTunnelOpen(course.id)" variant="brand">
-              <Radio class="w-3 h-3 inline mr-1" />
-              Présence ouverte
-            </AppBadge>
-            <RouterLink v-if="!isPresentToday(course.id) && isTunnelOpen(course.id)" to="/join/tunnel">
-              <AppButton variant="outline" size="sm">Pointer présence</AppButton>
-            </RouterLink>
-          </div>
-        </div>
-      </div>
-      <p class="text-xs text-ink-faint mt-4 pt-1">
-        Pas encore inscrit ?
-        <RouterLink to="/join/group" class="text-accent hover:text-accent-hover font-medium">Rejoindre avec le lien classe</RouterLink>
-      </p>
-      </AppCard>
-
-      <AppCard v-else v-reveal="120" title="Ma classe" hover>
-        <div class="text-center py-8 px-2">
-          <Users class="w-10 h-10 text-ink-faint mx-auto mb-3" />
-          <p class="text-sm text-ink-muted mb-4">Rejoignez la salle de votre enseignant avec le lien partagé.</p>
-          <RouterLink to="/join/group">
-            <AppButton variant="outline" size="sm">Rejoindre ma classe</AppButton>
-          </RouterLink>
-        </div>
-      </AppCard>
-    </DashboardSection>
-
-    <DashboardSection>
-      <AppCard v-reveal="130" title="Présence en salle" subtitle="Même réseau WiFi que l'enseignant" hover>
-      <p class="text-sm text-ink-muted mb-4">
-        Quand votre professeur partage la session à la salle, le code apparaît ci-dessus.
-        Connectez-vous au WiFi de la salle puis pointez votre présence.
-      </p>
-      <RouterLink to="/join/tunnel">
-        <AppButton variant="outline">
-          <Radio class="w-4 h-4" />
-          Pointer ma présence
-        </AppButton>
-      </RouterLink>
-      </AppCard>
-    </DashboardSection>
-
-    <DashboardSection spacing="none">
       <div class="dashboard-two-col">
-        <div class="dashboard-two-col__aside">
-          <AppCard v-reveal="150" title="Accès par code privé" subtitle="Uniquement pour les évaluations verrouillées par le professeur" hover>
-          <div class="space-y-4">
-            <AppInput
-              v-model="code"
-              label="Code d'accès"
-              placeholder="ABC123 ou EV4"
-              hint="Requis seulement si votre professeur a activé l'accès par code"
-              @keyup.enter="lookupCode"
-            />
-            <AppButton class="w-full" @click="lookupCode">Vérifier</AppButton>
-
-            <div v-if="scheduleMessage" class="flex items-start gap-2 p-4 bg-warning-bg border border-warning/20 text-sm text-warning">
-              <CalendarClock class="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <div>
-                <p class="font-medium">Évaluation pas encore ouverte</p>
-                <p class="mt-1 text-warning/90">{{ scheduleMessage }}</p>
-              </div>
-            </div>
-
-            <div v-if="error" class="flex items-start gap-2 p-3 bg-danger-bg border border-danger/15 text-sm text-danger">
-              <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <div>
-                {{ error }}
-                <p v-if="error.includes('présents') || error.includes('réseau') || error.includes('présence')" class="mt-2 text-xs">
-                  <RouterLink to="/join/tunnel" class="text-accent font-medium underline">Pointer ma présence en salle</RouterLink>
-                </p>
-              </div>
-            </div>
-
-            <div v-if="foundEvaluation && profile" class="p-4 bg-accent-light border border-accent/20 space-y-4 animate-scale-in">
-              <div>
-                <p class="font-medium text-ink">{{ foundEvaluation.title }}</p>
-                <p class="text-xs text-ink-muted mt-1">
-                  {{ EVALUATION_TYPE_LABELS[foundEvaluation.type] }} ·
-                  {{ formatMinutes(foundEvaluation.durationMinutes) }}
-                </p>
-                <AppBadge v-if="foundEvaluation.presentOnly" variant="warning" class="mt-2">
-                  Réservée aux présents
-                </AppBadge>
-              </div>
-
-              <div class="p-3 bg-white border border-line text-sm space-y-2">
-                <p class="text-xs text-ink-muted uppercase tracking-wide">Votre identité (profil)</p>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <span class="text-ink-faint text-xs">Nom</span>
-                    <p class="font-medium">{{ profile.lastName }}</p>
-                  </div>
-                  <div>
-                    <span class="text-ink-faint text-xs">Prénom</span>
-                    <p class="font-medium">{{ profile.firstName }}</p>
-                  </div>
-                  <div class="col-span-2">
-                    <span class="text-ink-faint text-xs">N° étudiant</span>
-                    <p class="font-medium font-mono">{{ profile.studentId }}</p>
-                  </div>
+        <div class="dashboard-two-col__aside space-y-4">
+          <AppCard v-if="myCourses.length > 0" v-reveal="120" title="Ma classe" hover>
+            <div class="card-inset-list">
+              <div
+                v-for="course in myCourses"
+                :key="course.id"
+                class="card-inset-list__item flex flex-col gap-3"
+              >
+                <div class="min-w-0">
+                  <p class="font-medium text-ink break-words">{{ course.name }}</p>
+                  <p class="text-xs text-ink-muted">{{ course.subject }} · Prof. {{ course.teacherName }}</p>
                 </div>
-                <p class="text-xs text-ink-faint">Vérifiez vos informations puis validez pour commencer.</p>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <AppBadge v-if="isPresentToday(course.id)" variant="success">
+                    <UserCheck class="w-3 h-3 inline mr-1" />
+                    Présent
+                  </AppBadge>
+                  <AppBadge v-else-if="isTunnelOpen(course.id)" variant="brand">
+                    <Radio class="w-3 h-3 inline mr-1" />
+                    Présence ouverte
+                  </AppBadge>
+                  <RouterLink
+                    v-if="!isPresentToday(course.id) && isTunnelOpen(course.id)"
+                    to="/join/tunnel"
+                    class="w-full sm:w-auto"
+                  >
+                    <AppButton variant="outline" size="sm" class="w-full sm:w-auto">
+                      Pointer présence
+                    </AppButton>
+                  </RouterLink>
+                </div>
               </div>
-
-              <AppButton class="w-full" @click="joinEvaluation">
-                Valider et commencer
-                <ArrowRight class="w-4 h-4" />
-              </AppButton>
             </div>
-          </div>
+            <p class="text-xs text-ink-faint mt-4 pt-1">
+              Pas encore inscrit ?
+              <RouterLink to="/join/group" class="text-accent hover:text-accent-hover font-medium">
+                Rejoindre avec le lien classe
+              </RouterLink>
+            </p>
+          </AppCard>
+
+          <AppCard v-else v-reveal="120" title="Ma classe" hover>
+            <div class="text-center py-8 px-2">
+              <Users class="w-10 h-10 text-ink-faint mx-auto mb-3" />
+              <p class="text-sm text-ink-muted mb-4">
+                Rejoignez la salle de votre enseignant avec le lien partagé.
+              </p>
+              <RouterLink to="/join/group" class="inline-flex w-full sm:w-auto justify-center">
+                <AppButton variant="outline" size="sm" class="w-full sm:w-auto">
+                  Rejoindre ma classe
+                </AppButton>
+              </RouterLink>
+            </div>
+          </AppCard>
+
+          <AppCard v-reveal="130" title="Présence en salle" subtitle="WiFi de la salle" hover>
+            <p class="text-sm text-ink-muted mb-4">
+              Quand votre professeur ouvre la session, le code apparaît dans « Partagé par ma salle ».
+            </p>
+            <RouterLink to="/join/tunnel" class="inline-flex w-full sm:w-auto">
+              <AppButton variant="outline" class="w-full sm:w-auto">
+                <Radio class="w-4 h-4" />
+                Pointer ma présence
+              </AppButton>
+            </RouterLink>
           </AppCard>
         </div>
 
         <div class="dashboard-two-col__main">
-          <AppCard v-reveal="200" title="Historique" :subtitle="`${mySessions.length} session(s)`" hover>
+          <AppCard
+            v-reveal="200"
+            title="Sessions récentes"
+            :subtitle="`${mySessions.length} session(s)`"
+            hover
+          >
             <AppShimmerList v-if="catalogShimmer" variant="row" :count="4" />
-            <div v-else-if="mySessions.length === 0" class="text-center py-12 px-2">
+            <div v-else-if="mySessions.length === 0" class="text-center py-10 px-2">
               <ClipboardList class="w-10 h-10 text-ink-faint mx-auto mb-3" />
               <p class="text-sm text-ink-muted">Aucune évaluation passée pour le moment.</p>
             </div>
 
             <div v-else class="card-inset-list">
               <div
-                v-for="session in mySessions"
+                v-for="session in mySessions.slice(0, 8)"
                 :key="session.id"
-                class="card-inset-list__item card-inset-list__item--hover flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                class="card-inset-list__item card-inset-list__item--hover flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
               >
-              <div class="min-w-0 flex-1">
-                <p class="font-medium text-ink truncate">
-                  {{ evalStore.getById(session.evaluationId)?.title ?? session.evaluationCode }}
-                </p>
-                <p class="text-xs text-ink-faint mt-0.5">
-                  {{ session.submittedAt ? formatDate(session.submittedAt) : formatDate(session.startedAt) }}
-                </p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 sm:gap-3 sm:flex-shrink-0">
-                <span v-if="session.score !== undefined" class="text-sm font-medium tabular-nums text-ink">
-                  {{ session.score }}/{{ session.maxScore }}
-                </span>
-                <AppBadge :variant="statusVariant(session.status)">
-                  {{ statusLabel(session.status) }}
-                </AppBadge>
-                <RouterLink
-                  v-if="canResumeSession(session)"
-                  :to="sessionResumeLink(session)"
-                  class="inline-flex items-center min-h-11 px-2 text-xs text-accent hover:text-accent-hover font-medium"
-                >
-                  {{ session.status === 'pending' ? 'Commencer' : 'Reprendre' }}
-                </RouterLink>
-                <span
-                  v-else-if="session.status === 'pending'"
-                  class="text-xs text-ink-faint"
-                >
-                  Date limite dépassée
-                </span>
-                <RouterLink
-                  v-else
-                  :to="studentResultPath(session)"
-                  class="inline-flex items-center min-h-11 px-2 text-xs text-accent hover:text-accent-hover font-medium"
-                >
-                  Détails
-                </RouterLink>
-                <button
-                  v-if="hasPublishedCorrection(session)"
-                  type="button"
-                  class="inline-flex items-center gap-1 min-h-11 px-2 text-xs text-accent hover:text-accent-hover font-medium"
-                  @click="downloadCorrectionForSession(session)"
-                >
-                  <Download class="w-3 h-3" />
-                  Correction PDF
-                </button>
+                <div class="min-w-0 flex-1">
+                  <p class="font-medium text-ink break-words">
+                    {{ evalStore.getById(session.evaluationId)?.title ?? session.evaluationCode }}
+                  </p>
+                  <p class="text-xs text-ink-faint mt-0.5">
+                    {{ session.submittedAt ? formatDate(session.submittedAt) : formatDate(session.startedAt) }}
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                  <span
+                    v-if="session.score !== undefined"
+                    class="text-sm font-medium tabular-nums text-ink"
+                  >
+                    {{ session.score }}/{{ session.maxScore }}
+                  </span>
+                  <AppBadge :variant="statusVariant(session.status)">
+                    {{ statusLabel(session.status) }}
+                  </AppBadge>
+                  <RouterLink
+                    v-if="canResumeSession(session)"
+                    :to="sessionResumeLink(session)"
+                    class="inline-flex items-center min-h-11 px-2 text-xs text-accent hover:text-accent-hover font-medium"
+                  >
+                    {{ session.status === 'pending' ? 'Commencer' : 'Reprendre' }}
+                  </RouterLink>
+                  <span v-else-if="session.status === 'pending'" class="text-xs text-ink-faint">
+                    Date limite dépassée
+                  </span>
+                  <RouterLink
+                    v-else
+                    :to="studentResultPath(session)"
+                    class="inline-flex items-center min-h-11 px-2 text-xs text-accent hover:text-accent-hover font-medium"
+                  >
+                    Détails
+                  </RouterLink>
+                  <button
+                    v-if="hasPublishedCorrection(session)"
+                    type="button"
+                    class="inline-flex items-center gap-1 min-h-11 px-2 text-xs text-accent hover:text-accent-hover font-medium"
+                    @click="downloadCorrectionForSession(session)"
+                  >
+                    <Download class="w-3 h-3" />
+                    PDF
+                  </button>
+                </div>
               </div>
             </div>
+            <div v-if="mySessions.length > 8" class="pt-4">
+              <RouterLink to="/student/history">
+                <AppButton variant="outline" size="sm" class="w-full sm:w-auto">
+                  Voir tout l’historique
+                </AppButton>
+              </RouterLink>
             </div>
           </AppCard>
         </div>
@@ -1078,3 +1138,140 @@ onUnmounted(() => {
     </DashboardSection>
   </DashboardPage>
 </template>
+
+<style scoped>
+.student-dash__hero-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .student-dash__hero-actions {
+    display: flex;
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+.student-dash__icon-action {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 3.5rem;
+  padding: 0.55rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--color-brand-dark) 12%, transparent);
+  background: #fff;
+  color: var(--color-brand-dark);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.student-dash__icon-action:hover {
+  background: #f7faff;
+  border-color: color-mix(in srgb, var(--color-brand) 35%, transparent);
+}
+
+@media (min-width: 640px) {
+  .student-dash__icon-action {
+    flex-direction: row;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.9rem;
+  }
+}
+
+.student-dash__icon-action-label {
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+@media (min-width: 640px) {
+  .student-dash__icon-action-label {
+    font-size: 0.8rem;
+  }
+}
+
+.student-dash__notif-dot {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.35rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.student-dash__notif-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: min(70dvh, 24rem);
+  border: 1px solid var(--color-line);
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(15 23 42 / 0.12);
+}
+
+@media (min-width: 640px) {
+  .student-dash__notif-panel {
+    left: auto;
+    right: 0;
+    width: 20rem;
+  }
+}
+
+:deep(.app-stat-card) {
+  padding: 0.75rem 0.65rem;
+}
+
+@media (min-width: 640px) {
+  :deep(.app-stat-card) {
+    padding: 1rem 1.15rem;
+  }
+}
+
+:deep(.app-stat-card .text-2xl) {
+  font-size: 1.15rem;
+}
+
+@media (min-width: 640px) {
+  :deep(.app-stat-card .text-2xl) {
+    font-size: 1.5rem;
+  }
+}
+
+:deep(.app-stat-card .w-10) {
+  width: 2rem;
+  height: 2rem;
+}
+
+@media (min-width: 640px) {
+  :deep(.app-stat-card .w-10) {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+</style>

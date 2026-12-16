@@ -157,15 +157,15 @@
   }
 
   .dashboard-stats {
-    @apply grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4;
+    @apply grid grid-cols-3 gap-2 sm:gap-4;
   }
 
   .dashboard-tiles {
-    @apply grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3;
+    @apply grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3;
   }
 
   .dashboard-tiles--4 {
-    @apply sm:grid-cols-2 lg:grid-cols-4;
+    @apply grid-cols-2 lg:grid-cols-4;
   }
 
   .dashboard-tile {
