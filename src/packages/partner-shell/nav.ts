@@ -2,8 +2,6 @@ import type { Component } from 'vue'
 import {
   LayoutDashboard,
   Sparkles,
-  Library,
-  PenLine,
   GraduationCap,
   BookOpen,
   UserCog,
