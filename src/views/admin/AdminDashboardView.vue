@@ -64,7 +64,7 @@ onMounted(async () => {
         <p class="label-caps mb-2">Super admin plateforme</p>
         <h1 class="font-display text-3xl text-brand-dark tracking-tight">Tableau de bord</h1>
         <p class="mt-2 text-sm text-ink-muted leading-relaxed max-w-2xl">
-          Pilotage global LawApp. Les managers d’université utilisent
+          Pilotage global LawApp50. Les managers d’université utilisent
           <RouterLink to="/institution" class="text-accent underline-offset-2 hover:underline">
             /institution
           </RouterLink>

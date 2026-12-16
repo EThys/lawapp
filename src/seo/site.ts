@@ -1,15 +1,15 @@
 export const SITE_ORIGIN = 'https://lawapp50.com'
 /** Nom produit court (requêtes « lawapp »). */
-export const SITE_BRAND = 'LawApp'
+export const SITE_BRAND = 'LawApp50'
 /** Marque légale / domaine. */
 export const SITE_NAME = 'LawApp50'
 
-export const HOME_TITLE = 'LawApp | LawApp50 - Créer des évaluations en ligne'
+export const HOME_TITLE = 'LawApp50 - Créer des évaluations en ligne'
 export const HOME_DESCRIPTION =
-  'LawApp (LawApp50) : créez des évaluations en ligne - QCM, devoirs, chrono et anti-triche. Partagez un code, suivez les résultats. Inscription enseignant gratuite.'
+  'LawApp50 : créez des évaluations en ligne - QCM, devoirs, chrono et anti-triche. Partagez un code, suivez les résultats. Inscription enseignant gratuite.'
 
 export const SITE_KEYWORDS =
-  'LawApp, LawApp50, lawapp, évaluation en ligne, QCM, examen en ligne, anti-triche, Droit Ludique, formation'
+  'LawApp50, lawapp, évaluation en ligne, QCM, examen en ligne, anti-triche, Droit Ludique, formation'
 
 export interface PageSeo {
   title: string
@@ -49,22 +49,20 @@ export function applySeo(seo: PageSeo) {
   const path = seo.path && seo.path.startsWith('/') ? seo.path : '/'
   const url = new URL(path, SITE_ORIGIN).href
   const image = `${SITE_ORIGIN}/logo.png`
-  const siteLabel = `${SITE_BRAND} (${SITE_NAME})`
-
   document.title = title
   document.documentElement.lang = 'fr'
   upsertMeta('name', 'description', seo.description)
   upsertMeta('name', 'keywords', SITE_KEYWORDS)
   upsertMeta('name', 'robots', index ? 'index, follow' : 'noindex, follow')
-  upsertMeta('name', 'application-name', siteLabel)
+  upsertMeta('name', 'application-name', SITE_NAME)
   upsertMeta('property', 'og:title', title)
   upsertMeta('property', 'og:description', seo.description)
   upsertMeta('property', 'og:url', url)
   upsertMeta('property', 'og:type', 'website')
-  upsertMeta('property', 'og:site_name', SITE_BRAND)
+  upsertMeta('property', 'og:site_name', SITE_NAME)
   upsertMeta('property', 'og:locale', 'fr_FR')
   upsertMeta('property', 'og:image', image)
-  upsertMeta('property', 'og:image:alt', `${SITE_BRAND} (${SITE_NAME}), évaluations et formation`)
+  upsertMeta('property', 'og:image:alt', `${SITE_NAME}, évaluations et formation`)
   upsertMeta('name', 'twitter:card', 'summary')
   upsertMeta('name', 'twitter:title', title)
   upsertMeta('name', 'twitter:description', seo.description)

@@ -60,7 +60,7 @@ onMounted(async () => {
               Paiements
             </h1>
             <p class="mt-2 text-sm text-ink-muted max-w-2xl">
-              Offres publiques et devises disponibles pour l’abonnement LawApp.
+              Offres publiques et devises disponibles pour l’abonnement LawApp50.
             </p>
           </div>
           <AppButton

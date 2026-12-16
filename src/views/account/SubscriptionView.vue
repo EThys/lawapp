@@ -104,7 +104,7 @@ onMounted(() => {
             <p class="label-caps mb-2">Compte</p>
             <h1 class="font-display text-3xl text-brand-dark tracking-tight">Abonnement</h1>
             <p class="mt-2 text-sm text-ink-muted max-w-xl">
-              Statut premium, offres en cours et historique de vos paiements LawApp.
+              Statut premium, offres en cours et historique de vos paiements LawApp50.
             </p>
           </div>
           <div v-if="apiMode" class="sub-page__actions">
@@ -182,7 +182,7 @@ onMounted(() => {
               <p class="sub-hero__hint">
                 {{
                   premium
-                    ? 'Accès premium LawApp activé.'
+                    ? 'Accès premium LawApp50 activé.'
                     : activeSubscriptions.length
                       ? `${activeSubscriptions.length} offre(s) en cours.`
                       : 'Souscrivez depuis la page Tarifs pour débloquer les fonctionnalités.'
@@ -203,7 +203,7 @@ onMounted(() => {
               <li v-for="(s, i) in displaySubs" :key="s.id ?? i" class="sub-offer">
                 <div class="min-w-0">
                   <p class="sub-offer__name">
-                    {{ s.offer?.name || s.offer?.code || 'Offre LawApp' }}
+                    {{ s.offer?.name || s.offer?.code || 'Offre LawApp50' }}
                   </p>
                   <p class="sub-offer__meta">
                     {{ audienceLabel(s.audience || s.offer?.audience) }}

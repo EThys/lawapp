@@ -221,7 +221,7 @@ export function qualitiesFromMemberProfile(
     role = 'student'
   } else if (typeof profile?.type === 'number') {
     // Fallback si le backend n'envoie que le code de type.
-    // type 3 observé = enseignant sur LawApp.
+    // type 3 observé = enseignant sur LawApp50.
     if (profile.type === 3) role = 'pending'
   }
 

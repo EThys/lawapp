@@ -42,9 +42,9 @@ export function bootLoadInterruptedMessage(): string {
 
 export function bootStartFailedMessage(): string {
   if (isProd) {
-    return 'Impossible de démarrer LawApp. Rechargez la page.'
+    return 'Impossible de démarrer LawApp50. Rechargez la page.'
   }
-  return 'Impossible de démarrer LawApp. Rechargez la page ou relancez npm run dev.'
+  return 'Impossible de démarrer LawApp50. Rechargez la page ou relancez npm run dev.'
 }
 
 export function wifiScanUnavailableMessage(): string {

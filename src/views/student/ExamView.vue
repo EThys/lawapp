@@ -324,7 +324,7 @@ function submitExam(status: 'submitted' | 'expired' = 'submitted') {
           examEnded.value = false
         }
         if (import.meta.env.DEV) {
-          console.warn('[LawApp] submit skipped - no apiId', {
+          console.warn('[LawApp50] submit skipped - no apiId', {
             evaluationId: eval_.id,
             code: eval_.code,
             apiId: eval_.apiId,
@@ -367,7 +367,7 @@ function submitExam(status: 'submitted' | 'expired' = 'submitted') {
       }
       await store.loadMySubmission(result.apiId, sessionId, { force: true })
     } else if (import.meta.env.DEV) {
-      console.warn('[LawApp] submit local only - VITE_USE_API=false')
+      console.warn('[LawApp50] submit local only - VITE_USE_API=false')
     }
 
     examEnded.value = true
@@ -529,7 +529,7 @@ onUnmounted(() => {
       v-if="requireFullscreen && !fullscreenSupported && !examEnded"
       class="flex-shrink-0 px-4 py-2.5 bg-warning-bg border-b border-warning/25 text-xs sm:text-sm text-warning text-center px-safe"
     >
-      Sur mobile (iPhone/iPad), le plein écran navigateur n’est pas disponible : restez dans LawApp sans
+      Sur mobile (iPhone/iPad), le plein écran navigateur n’est pas disponible : restez dans LawApp50 sans
       changer d’application pendant l’épreuve.
     </div>
 

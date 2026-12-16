@@ -280,7 +280,7 @@ async function submitPayment() {
         phase.value = 'waiting'
         phaseMessage.value =
           res.message || 'Redirection vers la page sécurisée FlexPaie…'
-        waitHint.value = 'Finalisez le paiement carte, puis vous reviendrez sur LawApp.'
+        waitHint.value = 'Finalisez le paiement carte, puis vous reviendrez sur LawApp50.'
         // Laisse le temps d’afficher le lien de secours avant la redirection.
         window.setTimeout(() => {
           window.location.assign(res.url!)
@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="pay-page">
     <header class="pay-page__top">
-      <RouterLink to="/" class="pay-page__brand" aria-label="LawApp accueil">
+      <RouterLink to="/" class="pay-page__brand" aria-label="LawApp50 accueil">
         <AppLogo size="sm" />
       </RouterLink>
       <button
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
     <div v-else-if="offer" class="pay-page__shell">
       <!-- Colonne récap -->
       <aside class="pay-page__summary">
-        <p class="pay-page__eyebrow">Abonnement LawApp</p>
+        <p class="pay-page__eyebrow">Abonnement LawApp50</p>
         <h1 class="pay-page__title">
           {{ phase === 'waiting' ? 'Confirmation en cours' : phase === 'success' ? 'Paiement réussi' : phase === 'failed' ? 'Paiement non abouti' : 'Paiement sécurisé' }}
         </h1>
@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
           <ol v-else class="pay-wait__steps">
             <li>Vous êtes redirigé vers FlexPaie</li>
             <li>Saisissez vos informations de carte</li>
-            <li>Revenez ensuite sur LawApp pour la confirmation</li>
+            <li>Revenez ensuite sur LawApp50 pour la confirmation</li>
           </ol>
 
           <div class="pay-wait__bar" aria-hidden="true">

@@ -427,7 +427,7 @@ function exportExcel() {
 }
 
 function exportPdf() {
-  const title = `LawApp · ${tabs.find((t) => t.id === activeTab.value)?.label ?? 'Historique'}`
+  const title = `LawApp50 · ${tabs.find((t) => t.id === activeTab.value)?.label ?? 'Historique'}`
   downloadPdf(title, exportRows(), `lawapp-etudiant-${activeTab.value}.pdf`)
   appToast.success('Export PDF téléchargé.')
 }

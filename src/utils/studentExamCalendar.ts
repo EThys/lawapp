@@ -120,10 +120,10 @@ export function buildExamCalendarIcs(
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//LawApp//Epreuves etudiant//FR',
+    'PRODID:-//LawApp50//Epreuves etudiant//FR',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:LawApp - Mes épreuves',
+    'X-WR-CALNAME:LawApp50 - Mes épreuves',
   ]
 
   const stamp = formatIcsUtc(new Date())

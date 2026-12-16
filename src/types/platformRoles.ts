@@ -1,4 +1,4 @@
-/** Rôle global plateforme (LawApp). */
+/** Rôle global plateforme (LawApp50). */
 export type PlatformRole = 'none' | 'super_admin'
 
 /**

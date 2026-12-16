@@ -153,7 +153,7 @@ function exportExcel() {
 }
 
 function exportPdf() {
-  downloadPdf('LawApp · Présences étudiant', exportRows(), 'lawapp-etudiant-presences.pdf')
+  downloadPdf('LawApp50 · Présences étudiant', exportRows(), 'lawapp-etudiant-presences.pdf')
   appToast.success('Export PDF téléchargé.')
 }
 

@@ -284,7 +284,7 @@ async function handleRegister() {
         <label class="flex items-start gap-3 cursor-pointer pt-1">
           <input v-model="acceptTerms" type="checkbox" class="mt-0.5 w-4 h-4 border-line text-accent focus:ring-accent cursor-pointer" />
           <span class="text-xs text-ink-muted leading-relaxed">
-            J'accepte les conditions d'utilisation et la politique de confidentialité de LawApp.
+            J'accepte les conditions d'utilisation et la politique de confidentialité de LawApp50.
           </span>
         </label>
       </div>

@@ -150,7 +150,7 @@ function exportExcel() {
 }
 
 function exportPdf() {
-  downloadPdf(`LawApp · ${props.exportTitle ?? 'Présences'}`, exportRows(), `lawapp-${props.mode}-presences.pdf`)
+  downloadPdf(`LawApp50 · ${props.exportTitle ?? 'Présences'}`, exportRows(), `lawapp-${props.mode}-presences.pdf`)
 }
 </script>
 

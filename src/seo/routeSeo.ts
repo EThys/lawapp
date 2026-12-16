@@ -9,7 +9,7 @@ export function applyRouteSeo(to: RouteLocationNormalized) {
   }
 
   applySeo({
-    title: 'LawApp',
+    title: 'LawApp50',
     description: HOME_DESCRIPTION,
     index: false,
     path: to.path,
