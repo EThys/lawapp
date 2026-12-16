@@ -75,7 +75,7 @@ export async function getQuizById(id: number): Promise<QuizDetail | null> {
 export async function createQuiz(payload: QuizRequest): Promise<QuizDetail | Quiz> {
   const body = normalizeQuizRequest(payload)
   if (import.meta.env.DEV) {
-    console.info('[LawApp] POST private/quiz payload', JSON.stringify(body, null, 2))
+    console.info('[LawApp50] POST private/quiz payload', JSON.stringify(body, null, 2))
   }
   const data = await v1Post<unknown>('private/quiz', body)
   const created = unwrapQuizCreated(data)

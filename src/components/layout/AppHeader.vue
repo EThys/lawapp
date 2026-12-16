@@ -15,6 +15,7 @@ import {
   UserRound,
   CreditCard,
   Building2,
+  Brain,
 } from '@lucide/vue'
 import AppLogo from '@/components/brand/AppLogo.vue'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
@@ -47,15 +48,17 @@ const dashboardLink = computed(() => auth.homePath())
 const galaxyLinks = [
   { to: '/', label: 'LawApp50', match: (p: string) => p === '/' && route.hash !== '#tarifs' },
   { to: '/#tarifs', label: 'Prix', match: (p: string) => p === '/' && route.hash === '#tarifs' },
-  { to: '/discover', label: 'Droit Ludique', match: (p: string) => p.startsWith('/discover') },
+  { to: '/discover', label: "Fil d'actualité", match: (p: string) => p.startsWith('/discover') },
+  { to: '/documents', label: 'Bibliothèque', match: (p: string) => p.startsWith('/documents') },
 ]
 
-/** Nav principale (desktop) : Accueil / Prix / Droit Ludique + raccourcis compte. */
+/** Nav principale (desktop) : Accueil / Prix / Fil / Bibliothèque + raccourcis compte. */
 const quickLinks = computed(() => {
   const items: { to: string; label: string; match: (p: string) => boolean }[] = [
     { to: '/', label: 'Accueil', match: (p) => p === '/' && route.hash !== '#tarifs' },
     { to: '/#tarifs', label: 'Prix', match: (p) => p === '/' && route.hash === '#tarifs' },
-    { to: '/discover', label: 'Droit Ludique', match: (p) => p.startsWith('/discover') },
+    { to: '/discover', label: "Fil d'actualité", match: (p) => p.startsWith('/discover') },
+    { to: '/documents', label: 'Bibliothèque', match: (p) => p.startsWith('/documents') },
   ]
 
   if (auth.isCertified) {
@@ -110,7 +113,12 @@ const menuGroups = computed(() => {
     account.push({ to: '/register', label: "S'inscrire", icon: UserPlus })
   }
 
-  return [{ title: 'Compte', items: account }]
+  const extras = [{ to: '/quiz', label: 'Quiz', icon: Brain }]
+
+  return [
+    { title: 'Outils', items: extras },
+    { title: 'Compte', items: account },
+  ]
 })
 
 function isNavActive(match: (p: string) => boolean) {

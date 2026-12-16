@@ -12,7 +12,12 @@ export interface LegalFeedItem {
   title: string
   hook: string
   content: string
-  quiz?: { question: string; answer: string }
+  quiz?: {
+    question: string
+    answer: string
+    /** Choix QCM pour participer (la bonne réponse = `answer`). */
+    choices?: string[]
+  }
   audience: 'Étudiants' | 'Professionnels' | 'Tous publics'
   likes: number
   comments: LegalComment[]
@@ -20,9 +25,17 @@ export interface LegalFeedItem {
   apiContenuId?: number
   kind?: 'local' | 'contenu' | 'status'
   backgroundColor?: string
+  isInteractive?: boolean
+  /** Auteur API (GET public/contenu). */
+  authorName?: string
+  authorAvatar?: string | null
+  authorUserId?: number
+  mediaUrl?: string
+  mediaKind?: 'TEXTE' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'LIEN' | string
+  createdAt?: string
 }
 
-/** Capsules courtes et explicites pour le fil Droit Ludique */
+/** Capsules courtes et explicites pour le fil d'actualité */
 export const LEGAL_FEED: LegalFeedItem[] = [
   {
     id: '1',
@@ -30,7 +43,11 @@ export const LEGAL_FEED: LegalFeedItem[] = [
     title: 'Séparation des pouvoirs',
     hook: 'Le juge ne vote pas les lois.',
     content: 'Trois rôles distincts : le Parlement vote, le Gouvernement applique, les tribunaux jugent. Cette règle empêche qu\'un seul pouvoir décide de tout.',
-    quiz: { question: 'Qui vote les lois en RDC ?', answer: 'Le Parlement.' },
+    quiz: {
+      question: 'Qui vote les lois en RDC ?',
+      answer: 'Le Parlement.',
+      choices: ['Le Parlement.', 'Le Gouvernement.', 'Les tribunaux.', 'La Présidence seule.'],
+    },
     audience: 'Tous publics',
     likes: 124,
     comments: [
@@ -44,7 +61,16 @@ export const LEGAL_FEED: LegalFeedItem[] = [
     title: 'Présomption d\'innocence',
     hook: 'Suspect, pas encore coupable.',
     content: 'Tant qu\'un jugement n\'est pas rendu, tu es présumé innocent. L\'accusation doit prouver les faits, pas l\'inverse.',
-    quiz: { question: 'Qui doit prouver la culpabilité ?', answer: 'L\'accusation (ministère public).' },
+    quiz: {
+      question: 'Qui doit prouver la culpabilité ?',
+      answer: "L'accusation (ministère public).",
+      choices: [
+        "L'accusation (ministère public).",
+        "Le suspect lui-même.",
+        'Le juge uniquement.',
+        "L'avocat de la défense.",
+      ],
+    },
     audience: 'Étudiants',
     likes: 89,
     comments: [
@@ -82,7 +108,16 @@ export const LEGAL_FEED: LegalFeedItem[] = [
     title: 'Licenciement abusif',
     hook: 'Viré sans motif valable ?',
     content: 'Le licenciement exige une cause réelle ou un motif prévu par la loi. Sans cela, le salarié peut réclamer des dommages.',
-    quiz: { question: 'Licenciement sans cause : conséquence ?', answer: 'Dommages-intérêts possibles pour le salarié.' },
+    quiz: {
+      question: 'Licenciement sans cause : conséquence ?',
+      answer: 'Dommages-intérêts possibles pour le salarié.',
+      choices: [
+        'Dommages-intérêts possibles pour le salarié.',
+        'Aucune recours possible.',
+        'Emprisonnement de l’employeur.',
+        'Annulation automatique du contrat de travail.',
+      ],
+    },
     audience: 'Étudiants',
     likes: 73,
     comments: [],
@@ -117,7 +152,16 @@ export const LEGAL_FEED: LegalFeedItem[] = [
     title: 'Responsabilité civile',
     hook: 'Tu causes un dommage : tu répares.',
     content: 'Celui qui blesse, casse ou prive autrui d\'un bien doit indemniser. Faute, préjudice et lien de causalité doivent être établis.',
-    quiz: { question: 'Trois éléments à prouver ?', answer: 'Faute, préjudice et causalité.' },
+    quiz: {
+      question: 'Trois éléments à prouver ?',
+      answer: 'Faute, préjudice et causalité.',
+      choices: [
+        'Faute, préjudice et causalité.',
+        'Intention, contrat et témoin.',
+        'Police, juge et avocat.',
+        'Dommage, amende et prison.',
+      ],
+    },
     audience: 'Tous publics',
     likes: 98,
     comments: [],
