@@ -8,6 +8,7 @@ import TeacherShell from '@/components/layout/TeacherShell.vue'
 import StudentShell from '@/components/layout/StudentShell.vue'
 import AdminShell from '@/components/layout/AdminShell.vue'
 import InstitutionShell from '@/components/layout/InstitutionShell.vue'
+import PartnerShell from '@/components/layout/PartnerShell.vue'
 import AppRouteProgress from '@/components/loading/AppRouteProgress.vue'
 import AppPageSkeleton from '@/components/loading/AppPageSkeleton.vue'
 import { computed, onMounted, watch } from 'vue'
@@ -17,7 +18,7 @@ import { isApiEnabled } from '@/config/features'
 import { useAuthStore } from '@/stores/auth'
 import { useEvaluationStore } from '@/stores/evaluations'
 import { useGoogleOAuthReturn } from '@/composables/useGoogleOAuthReturn'
-import { hasInstitutionAccess } from '@/utils/platformAccess'
+import { canPublishContent, hasInstitutionAccess } from '@/utils/platformAccess'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -36,10 +37,26 @@ const isInstitutionArea = computed(
     hasInstitutionAccess(auth.currentUser) &&
     (route.path === '/institution' || route.path.startsWith('/institution/')),
 )
+const isPartnerArea = computed(() => {
+  if (isAdminArea.value || isInstitutionArea.value) return false
+  if (!canPublishContent(auth.currentUser)) return false
+  const path = route.path
+  return (
+    path === '/partner' ||
+    path.startsWith('/partner/') ||
+    path === '/discover' ||
+    path.startsWith('/discover/') ||
+    path === '/documents' ||
+    path.startsWith('/documents/') ||
+    path === '/account' ||
+    path.startsWith('/account/')
+  )
+})
 const isTeacherArea = computed(
   () =>
     !isAdminArea.value &&
     !isInstitutionArea.value &&
+    !isPartnerArea.value &&
     auth.isTeacher &&
     (route.path === '/teacher' ||
       route.path.startsWith('/teacher/') ||
@@ -53,6 +70,7 @@ const isStudentArea = computed(
     !isTeacherArea.value &&
     !isAdminArea.value &&
     !isInstitutionArea.value &&
+    !isPartnerArea.value &&
     (route.path === '/student' ||
       route.path.startsWith('/student/') ||
       route.path === '/account' ||
@@ -70,7 +88,8 @@ const showPublicChrome = computed(
     !isTeacherArea.value &&
     !isStudentArea.value &&
     !isAdminArea.value &&
-    !isInstitutionArea.value,
+    !isInstitutionArea.value &&
+    !isPartnerArea.value,
 )
 
 async function syncApiData() {
@@ -167,6 +186,19 @@ watch(
         </RouterView>
       </main>
     </InstitutionShell>
+
+    <PartnerShell v-else-if="isPartnerArea" class="flex-1 w-full min-w-0">
+      <main class="app-shell-page">
+        <RouterView v-slot="{ Component, route: r }">
+          <Suspense v-if="Component" :key="r.fullPath">
+            <component :is="Component" />
+            <template #fallback>
+              <AppPageSkeleton :variant="getRouteSkeletonVariant(r)" />
+            </template>
+          </Suspense>
+        </RouterView>
+      </main>
+    </PartnerShell>
 
     <TeacherShell v-else-if="isTeacherArea" class="flex-1 w-full min-w-0">
       <main class="app-shell-page">

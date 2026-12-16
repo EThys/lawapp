@@ -35,22 +35,37 @@ const router = createRouter({
       component: () => import('@/views/HomeView.vue'),
       meta: {
         seo: {
-          title: 'LawApp | LawApp50 - Créer des évaluations en ligne',
+          title: 'LawApp50 - Créer des évaluations en ligne',
           description:
-            'LawApp (LawApp50) : créez des évaluations en ligne - QCM, devoirs, chrono et anti-triche. Partagez un code, suivez les résultats. Inscription enseignant gratuite.',
+            'LawApp50 : créez des évaluations en ligne - QCM, devoirs, chrono et anti-triche. Partagez un code, suivez les résultats. Inscription enseignant gratuite.',
         },
       },
+    },
+    {
+      path: '/legal/:slug',
+      name: 'legal-document',
+      component: () => import('@/views/legal/LegalDocumentView.vue'),
+      meta: {
+        seo: {
+          title: 'Informations légales | LawApp50',
+          description:
+            'Politique de confidentialité, conditions d’utilisation, cookies et code de conduite LawApp50 (RGPD).',
+        },
+      },
+    },
+    {
+      path: '/legal',
+      redirect: '/legal/confidentialite',
     },
     {
       path: '/discover',
       name: 'discover',
       component: () => import('@/views/discover/DiscoverView.vue'),
       meta: {
-        hideLayout: true,
         seo: {
-          title: 'Droit Ludique | LawApp',
+          title: "Fil d'actualité | LawApp50",
           description:
-            'Droit Ludique sur LawApp (LawApp50) : capsules juridiques courtes et quiz pour comprendre le droit, du lycée à la pratique.',
+            "Fil d'actualité LawApp50 : capsules juridiques courtes et quiz pour comprendre le droit, du lycée à la pratique.",
         },
       },
     },
@@ -62,9 +77,9 @@ const router = createRouter({
         guest: true,
         hideLayout: true,
         seo: {
-          title: 'Connexion LawApp | Espace enseignant et étudiant',
+          title: 'Connexion LawApp50 | Espace enseignant et étudiant',
           description:
-            'Connectez-vous à LawApp (LawApp50) pour ouvrir votre espace enseignant ou étudiant et retrouver vos évaluations.',
+            'Connectez-vous à LawApp50 pour ouvrir votre espace enseignant ou étudiant et retrouver vos évaluations.',
         },
       },
     },
@@ -76,8 +91,8 @@ const router = createRouter({
         guest: true,
         hideLayout: true,
         seo: {
-          title: 'Connexion Google | LawApp',
-          description: 'Finalisation de la connexion Google à LawApp.',
+          title: 'Connexion Google | LawApp50',
+          description: 'Finalisation de la connexion Google à LawApp50.',
           index: false,
         },
       },
@@ -90,9 +105,9 @@ const router = createRouter({
         guest: true,
         hideLayout: true,
         seo: {
-          title: 'Créer un compte pour vos évaluations | LawApp',
+          title: 'Créer un compte pour vos évaluations | LawApp50',
           description:
-            'Ouvrez un compte LawApp (LawApp50) pour créer des évaluations, partager un code et suivre les passages de vos étudiants.',
+            'Ouvrez un compte LawApp50 pour créer des évaluations, partager un code et suivre les passages de vos étudiants.',
         },
       },
     },
@@ -129,8 +144,8 @@ const router = createRouter({
         hideLayout: true,
         skeleton: 'form',
         seo: {
-          title: 'Paiement sécurisé | LawApp',
-          description: 'Finalisez votre abonnement LawApp : Mobile Money ou carte bancaire.',
+          title: 'Paiement sécurisé | LawApp50',
+          description: 'Finalisez votre abonnement LawApp50 : Mobile Money ou carte bancaire.',
           index: false,
         },
       },
@@ -149,8 +164,8 @@ const router = createRouter({
         requiresAuth: true,
         skeleton: 'form',
         seo: {
-          title: 'Abonnement | LawApp',
-          description: 'Statut et historique de votre abonnement LawApp.',
+          title: 'Abonnement | LawApp50',
+          description: 'Statut et historique de votre abonnement LawApp50.',
           index: false,
         },
       },
@@ -232,9 +247,9 @@ const router = createRouter({
       meta: {
         hideLayout: true,
         seo: {
-          title: 'Quiz de droit | LawApp',
+          title: 'Quiz de droit | LawApp50',
           description:
-            'Quiz LawApp (LawApp50) : entraînez-vous avec des questions courtes, dans le prolongement de Droit Ludique.',
+            'Quiz LawApp50 : entraînez-vous avec des questions courtes, dans le prolongement de Droit Ludique.',
         },
       },
     },
@@ -255,15 +270,28 @@ const router = createRouter({
       meta: { requiresAuth: true, hideLayout: true },
     },
     {
+      path: '/partner',
+      name: 'partner-dashboard',
+      component: () => import('@/views/partner/PartnerDashboardView.vue'),
+      meta: {
+        requiresAuth: true,
+        skeleton: 'dashboard',
+        seo: {
+          title: 'Espace partenaire | LawApp50',
+          description:
+            'Publiez des capsules Droit Ludique et des documents dans la bibliothèque LawApp50.',
+        },
+      },
+    },
+    {
       path: '/documents',
       name: 'documents',
       component: () => import('@/views/documents/DocumentListView.vue'),
       meta: {
-        hideLayout: true,
         seo: {
-          title: 'Bibliothèque | LawApp',
+          title: 'Bibliothèque | LawApp50',
           description:
-            'Bibliothèque LawApp (LawApp50) : documents et ressources pour préparer et accompagner vos évaluations.',
+            'Bibliothèque LawApp50 : documents et ressources pour préparer et accompagner vos évaluations.',
         },
       },
     },
@@ -271,13 +299,13 @@ const router = createRouter({
       path: '/documents/create',
       name: 'documents-create',
       component: () => import('@/views/documents/DocumentCreateView.vue'),
-      meta: { requiresAuth: true, hideLayout: true },
+      meta: { requiresAuth: true },
     },
     {
       path: '/documents/:id',
       name: 'documents-detail',
       component: () => import('@/views/documents/DocumentDetailView.vue'),
-      meta: { requiresAuth: true, hideLayout: true, skeleton: 'detail' },
+      meta: { requiresAuth: true, skeleton: 'detail' },
     },
     {
       path: '/teacher',
@@ -492,8 +520,11 @@ const router = createRouter({
       component: () => import('@/views/NotFoundView.vue'),
     },
   ],
-  scrollBehavior(to, _from, savedPosition) {
-    if (savedPosition) return savedPosition
+  scrollBehavior(to, from, savedPosition) {
+    // Retour navigateur uniquement si on change vraiment de page.
+    if (savedPosition && from.name && to.name !== from.name) {
+      return savedPosition
+    }
     if (to.hash) {
       // Laisse HomeView monter la section async (#tarifs) avant le scroll.
       return new Promise((resolve) => {
@@ -509,10 +540,11 @@ const router = createRouter({
           }
           window.setTimeout(() => tryScroll(attempt + 1), 50)
         }
-        tryScroll()
+        window.setTimeout(() => tryScroll(), 0)
       })
     }
-    return { top: 0, behavior: 'smooth' }
+    // Toujours en haut à l’arrivée (instantané, évite de s’arrêter au milieu).
+    return { top: 0, left: 0 }
   },
 })
 

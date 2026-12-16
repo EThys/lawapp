@@ -8,6 +8,10 @@ import {
   buildInstitutionMenuItems,
   type InstitutionMenuItem,
 } from '@/packages/institution-shell/nav'
+import {
+  buildPartnerMenuItems,
+  type PartnerMenuItem,
+} from '@/packages/partner-shell/nav'
 import { getInitials } from '@/utils/auth'
 import { INSTITUTION_ROLE_LABELS } from '@/types/platformRoles'
 import { getPrimaryInstitutionMembership } from '@/utils/platformAccess'
@@ -25,7 +29,7 @@ const props = withDefaults(
   defineProps<{
     collapsed: boolean
     mobileOpen?: boolean
-    variant?: 'teacher' | 'admin' | 'institution'
+    variant?: 'teacher' | 'admin' | 'institution' | 'partner'
   }>(),
   { variant: 'teacher' },
 )
@@ -43,23 +47,34 @@ const auth = useAuthStore()
 
 const isAdmin = computed(() => props.variant === 'admin')
 const isInstitution = computed(() => props.variant === 'institution')
-type ShellMenuItem = TeacherMenuItem | AdminMenuItem | InstitutionMenuItem
+const isPartner = computed(() => props.variant === 'partner')
+type ShellMenuItem =
+  | TeacherMenuItem
+  | AdminMenuItem
+  | InstitutionMenuItem
+  | PartnerMenuItem
 const menuItems = computed((): ShellMenuItem[] => {
   if (isAdmin.value) return buildAdminMenuItems(auth.currentUser)
   if (isInstitution.value) return buildInstitutionMenuItems(auth.currentUser)
+  if (isPartner.value) return buildPartnerMenuItems(auth.currentUser)
   return buildTeacherMenuItems()
 })
-const openGroups = ref<Record<string, boolean>>({ 'evaluations-group': true })
+const openGroups = ref<Record<string, boolean>>({
+  'evaluations-group': true,
+  'content-group': true,
+})
 
 const homePath = computed(() => {
   if (isAdmin.value) return '/admin'
   if (isInstitution.value) return '/institution'
+  if (isPartner.value) return '/partner'
   return '/teacher'
 })
 
 const brandSub = computed(() => {
   if (isAdmin.value) return 'Super admin'
   if (isInstitution.value) return 'Établissement'
+  if (isPartner.value) return 'Partenaire'
   return 'Enseignant'
 })
 
@@ -69,6 +84,7 @@ const areaLabel = computed(() => {
     const m = getPrimaryInstitutionMembership(auth.currentUser)
     return m ? INSTITUTION_ROLE_LABELS[m.role] : 'Espace établissement'
   }
+  if (isPartner.value) return 'Publication & bibliothèque'
   return 'Espace pédagogique'
 })
 
@@ -159,7 +175,9 @@ function logout() {
         ? 'Navigation super admin'
         : isInstitution
           ? 'Navigation établissement'
-          : 'Navigation enseignant'
+          : isPartner
+            ? 'Navigation partenaire'
+            : 'Navigation enseignant'
     "
     :role="mobileOpen ? 'dialog' : undefined"
     :aria-modal="mobileOpen ? true : undefined"

@@ -22,7 +22,17 @@ import {
   USER_KEY,
   INTENDED_ROLE_KEY,
 } from '@/config/features'
-import { loginApi, registerApi, changePasswordApi, recoverUserApi, certifyUserApi, deleteAccountApi, refreshTokenApi } from '@/api/auth'
+import {
+  loginApi,
+  registerApi,
+  changePasswordApi,
+  recoverUserApi,
+  certifyUserApi,
+  deleteAccountApi,
+  deactivateAccountApi,
+  refreshTokenApi,
+} from '@/api/auth'
+import { uploadMyImage } from '@/api/me'
 import { GOOGLE_ACCOUNT_LOGIN_MESSAGE, isGoogleAccountService } from '@/utils/googleAccount'
 import { updateActiveWorkspace } from '@/api/me'
 import { resetForgottenPassword as resetForgottenPasswordApi } from '@/api/passwordReset'
@@ -131,6 +141,17 @@ function rehydrateApiUser(): User | null {
 
 function mapBackendUser(data: BackendLoginResponse, extras: Partial<User> = {}): User {
   const u = data.member.user
+  const isPartner =
+    u.is_partner === true ||
+    u.isPartner === true ||
+    data.is_partner === true ||
+    data.isPartner === true
+  const isAdmin =
+    data.is_admin === true ||
+    data.is_superadmin === true ||
+    data.member.is_admin === true ||
+    data.member.is_superadmin === true
+  const image = u.image || u.images || null
   return {
     id: String(u.userId),
     apiUserId: u.userId,
@@ -143,6 +164,11 @@ function mapBackendUser(data: BackendLoginResponse, extras: Partial<User> = {}):
     city: u.city,
     certified: u.certified ?? u.isCertified,
     premium: u.premium ?? u.isPremium,
+    isPartner,
+    isAdmin,
+    image,
+    images: u.images || u.image || null,
+    platformRole: data.is_superadmin || data.member.is_superadmin ? 'super_admin' : undefined,
     institution: DEMO_DEFAULT_INSTITUTION_LABEL,
     createdAt: new Date().toISOString(),
     hasTeacherProfile: false,
@@ -195,7 +221,7 @@ export async function resolveUserQualities(base: User): Promise<User> {
   }
 }
 
-/** Cible post-auth : espace métier ou complétion de profil. */
+/** Cible post-auth : partenaire > espaces métier > complétion de profil. */
 export function postAuthHome(
   role: SessionRole,
   options?: {
@@ -203,12 +229,21 @@ export function postAuthHome(
     redirect?: string | null
     hasTeacherProfile?: boolean
     hasStudentProfile?: boolean
+    /** `is_partner` : publication contenu / bibliothèque — prime sur enseignant/étudiant. */
+    isPartner?: boolean
+    isAdmin?: boolean
+    certified?: boolean
     email?: string | null
     pendingRegistrationRole?: UserRole | null
     pendingRegistrationRoles?: UserRole[]
   },
 ): string {
   if (options?.redirect) return options.redirect
+  // Super admin plateforme
+  if (options?.certified || options?.isAdmin) return '/admin'
+  // Partenaire : hub publication (prioritaire sur teacher/student)
+  if (options?.isPartner) return '/partner'
+
   if (role === 'teacher') return '/teacher'
   if (role === 'student') return '/student'
 
@@ -947,7 +982,7 @@ export const useAuthStore = defineStore('auth', () => {
         return { ok: false, error: GOOGLE_ACCOUNT_LOGIN_MESSAGE, googleAccount: true }
       }
       if (import.meta.env.DEV) {
-        console.error('[LawApp] login failed', {
+        console.error('[LawApp50] login failed', {
           status: err.status,
           data: err.data,
           message: err.message,
@@ -1137,9 +1172,58 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     try {
       const res = await deleteAccountApi()
-      const message = res?.message ?? 'Compte supprimé.'
+      const message = res?.message ?? 'Compte désactivé avec succès.'
       logout()
       return { ok: true, message }
+    } catch (e) {
+      return { ok: false, error: extractApiError(e) }
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function deactivateAccount(): Promise<
+    { ok: true; message?: string } | { ok: false; error: string }
+  > {
+    if (!isApiEnabled()) {
+      return { ok: false, error: 'Disponible uniquement en mode API.' }
+    }
+    loading.value = true
+    try {
+      const res = await deactivateAccountApi()
+      const message =
+        res?.message ??
+        'Votre compte a été désactivé. Connectez-vous à nouveau pour le réactiver.'
+      logout()
+      return { ok: true, message }
+    } catch (e) {
+      return { ok: false, error: extractApiError(e) }
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function uploadProfileImage(
+    file: File,
+  ): Promise<{ ok: true; message?: string } | { ok: false; error: string }> {
+    if (!isApiEnabled()) {
+      return { ok: false, error: 'Disponible uniquement en mode API.' }
+    }
+    loading.value = true
+    try {
+      const res = (await uploadMyImage(file)) as {
+        message?: string
+        image?: string
+        images?: string
+        user?: { image?: string; images?: string }
+      }
+      const image = res.image || res.images || res.user?.image || res.user?.images || null
+      if (image) {
+        patchCurrentUser({ image, images: image })
+      } else {
+        await refreshSessionProfile()
+      }
+      return { ok: true, message: res.message ?? 'Image de profil mise à jour' }
     } catch (e) {
       return { ok: false, error: extractApiError(e) }
     } finally {
@@ -1238,6 +1322,9 @@ export const useAuthStore = defineStore('auth', () => {
       redirect,
       hasTeacherProfile: u?.hasTeacherProfile,
       hasStudentProfile: u?.hasStudentProfile,
+      isPartner: u?.isPartner === true,
+      isAdmin: u?.isAdmin === true,
+      certified: u?.certified === true,
       email: u?.email,
       pendingRegistrationRole: readPendingRegistrationRole(u?.email),
       pendingRegistrationRoles: readPendingRegistrationRoles(u?.email),
@@ -1277,6 +1364,8 @@ export const useAuthStore = defineStore('auth', () => {
     changePassword,
     resetPasswordAfterOtp,
     deleteAccount,
+    deactivateAccount,
+    uploadProfileImage,
     recoverUser,
     certifyUser,
     refreshSession,

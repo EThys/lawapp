@@ -10,6 +10,7 @@ import { ROLE_LABELS } from '@/types/auth'
 import { teacherPageTitle } from './nav'
 import { adminPageTitle } from '@/packages/admin-shell/nav'
 import { institutionPageTitle } from '@/packages/institution-shell/nav'
+import { partnerPageTitle } from '@/packages/partner-shell/nav'
 import RoleWorkspaceSwitcher from '@/components/account/RoleWorkspaceSwitcher.vue'
 import {
   Menu,
@@ -20,12 +21,13 @@ import {
   UserCog,
   ChevronDown,
   AlertCircle,
+  PenLine,
 } from '@lucide/vue'
 
 const props = withDefaults(
   defineProps<{
     mobileMenuOpen?: boolean
-    variant?: 'teacher' | 'admin' | 'institution'
+    variant?: 'teacher' | 'admin' | 'institution' | 'partner'
   }>(),
   { variant: 'teacher' },
 )
@@ -45,21 +47,31 @@ const menuRef = ref<HTMLElement | null>(null)
 
 const isAdmin = computed(() => props.variant === 'admin')
 const isInstitution = computed(() => props.variant === 'institution')
+const isPartner = computed(() => props.variant === 'partner')
 const pageTitle = computed(() => {
   if (isAdmin.value) return adminPageTitle(route.path)
   if (isInstitution.value) return institutionPageTitle(route.path)
+  if (isPartner.value) return partnerPageTitle(route.path)
   return teacherPageTitle(route.path)
 })
 const homePath = computed(() => {
   if (isAdmin.value) return '/admin'
   if (isInstitution.value) return '/institution'
+  if (isPartner.value) return '/partner'
   return '/teacher'
+})
+const eyebrow = computed(() => {
+  if (isAdmin.value) return 'LawApp50 · Administration'
+  if (isInstitution.value) return 'LawApp50 · Établissement'
+  if (isPartner.value) return 'LawApp50 · Partenaire'
+  return 'LawApp50 · Enseignant'
 })
 const fullName = computed(() => {
   const u = auth.currentUser
   if (!u) {
     if (isAdmin.value) return 'Super admin'
     if (isInstitution.value) return 'Manager'
+    if (isPartner.value) return 'Partenaire'
     return 'Enseignant'
   }
   return `${u.firstName} ${u.lastName}`.trim()
@@ -70,13 +82,14 @@ const initials = computed(() => {
   return getInitials(u.firstName, u.lastName)
 })
 const roleLabel = computed(() => {
-  const role = auth.currentUser?.role
   if (isAdmin.value) return 'Administrateur'
+  if (isPartner.value) return 'Partenaire'
+  const role = auth.currentUser?.role
   return role ? (ROLE_LABELS[role] ?? 'Enseignant') : 'Enseignant'
 })
 
 const profileIncomplete = computed(() => {
-  if (isAdmin.value) return false
+  if (isAdmin.value || isPartner.value) return false
   const u = auth.currentUser
   if (!auth.hasTeacherQuality) return true
   if (isApiEnabled() && u && !u.hasTeacherProfile && !auth.teacherProfile?.teacherId) return true
@@ -138,19 +151,21 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
       </RouterLink>
 
       <div class="shell-navbar__titles min-w-0">
-        <p class="shell-navbar__eyebrow">
-          {{ isAdmin ? 'LawApp50 · Administration' : 'LawApp50 · Enseignant' }}
-        </p>
+        <p class="shell-navbar__eyebrow">{{ eyebrow }}</p>
         <h1 class="shell-navbar__title truncate">{{ pageTitle }}</h1>
       </div>
     </div>
 
     <div class="shell-navbar__right">
-      <RoleWorkspaceSwitcher v-if="!isAdmin && auth.showWorkspaceSwitcher" variant="icons" class="hidden sm:flex" />
+      <RoleWorkspaceSwitcher
+        v-if="!isAdmin && !isPartner && auth.showWorkspaceSwitcher"
+        variant="icons"
+        class="hidden sm:flex"
+      />
 
       <div class="shell-navbar__actions">
         <button
-          v-if="isApiEnabled()"
+          v-if="isApiEnabled() && !isPartner"
           type="button"
           class="shell-navbar__action"
           :disabled="refreshing || evalStore.apiLoading"
@@ -166,7 +181,16 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
         </button>
 
         <RouterLink
-          v-if="!isAdmin"
+          v-if="isPartner"
+          to="/documents/create"
+          class="shell-navbar__action shell-navbar__action--accent"
+          title="Publier un document"
+        >
+          <PenLine class="w-4 h-4" />
+          <span class="hidden sm:inline">Publier</span>
+        </RouterLink>
+        <RouterLink
+          v-else-if="!isAdmin"
           to="/teacher/create"
           class="shell-navbar__action shell-navbar__action--accent"
           title="Publier une évaluation"
@@ -200,16 +224,16 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
         <Transition name="shell-dropdown">
           <div v-if="menuOpen" class="shell-navbar__dropdown" role="menu">
             <RouterLink
-              :to="isAdmin ? '/account' : '/teacher/profile'"
+              :to="isAdmin || isPartner ? '/account' : '/teacher/profile'"
               class="shell-navbar__dropdown-item"
-              :class="{ 'shell-navbar__dropdown-item--highlight': profileIncomplete && !isAdmin }"
+              :class="{ 'shell-navbar__dropdown-item--highlight': profileIncomplete && !isAdmin && !isPartner }"
               role="menuitem"
               @click="menuOpen = false"
             >
-              <AlertCircle v-if="profileIncomplete && !isAdmin" class="w-4 h-4" />
+              <AlertCircle v-if="profileIncomplete && !isAdmin && !isPartner" class="w-4 h-4" />
               <UserCog v-else class="w-4 h-4" />
               {{
-                isAdmin
+                isAdmin || isPartner
                   ? 'Compte'
                   : profileIncomplete
                     ? 'Compléter mon profil'
@@ -217,7 +241,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick))
               }}
             </RouterLink>
             <RouterLink
-              v-if="!isAdmin"
+              v-if="!isAdmin && !isPartner"
               to="/account"
               class="shell-navbar__dropdown-item"
               role="menuitem"

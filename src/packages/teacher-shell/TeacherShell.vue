@@ -4,11 +4,12 @@ import TeacherNavbar from './TeacherNavbar.vue'
 import { useTeacherShell } from './useTeacherShell'
 import { ADMIN_SIDEBAR_STORAGE_KEY } from '@/packages/admin-shell/nav'
 import { INSTITUTION_SIDEBAR_STORAGE_KEY } from '@/packages/institution-shell/nav'
+import { PARTNER_SIDEBAR_STORAGE_KEY } from '@/packages/partner-shell/nav'
 import { TEACHER_SIDEBAR_STORAGE_KEY } from './nav'
 
 const props = withDefaults(
   defineProps<{
-    variant?: 'teacher' | 'admin' | 'institution'
+    variant?: 'teacher' | 'admin' | 'institution' | 'partner'
   }>(),
   { variant: 'teacher' },
 )
@@ -16,6 +17,7 @@ const props = withDefaults(
 function storageKeyForVariant() {
   if (props.variant === 'admin') return ADMIN_SIDEBAR_STORAGE_KEY
   if (props.variant === 'institution') return INSTITUTION_SIDEBAR_STORAGE_KEY
+  if (props.variant === 'partner') return PARTNER_SIDEBAR_STORAGE_KEY
   return TEACHER_SIDEBAR_STORAGE_KEY
 }
 
