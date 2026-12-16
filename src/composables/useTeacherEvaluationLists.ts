@@ -38,7 +38,7 @@ export function useTeacherEvaluationLists() {
         (s) => s.submittedAt || s.apiSubmissionId != null,
       ).length,
       title: evaluation.title,
-      type: EVALUATION_TYPE_LABELS[evaluation.type],
+      type: evaluation.typeLabel || EVALUATION_TYPE_LABELS[evaluation.type],
       status: evaluationStatusDisplay(evaluation),
       statusKey: evaluation.status,
       institutionPending: evaluation.institutionPublicationPending === true,

@@ -11,6 +11,12 @@ export interface UserDto {
   /** Variantes de champs parfois renvoyées par le backend login. */
   isPremium?: boolean
   isCertified?: boolean
+  is_partner?: boolean
+  isPartner?: boolean
+  images?: string | null
+  image?: string | null
+  is_lock?: boolean
+  deactivated?: boolean
   /** Origine du compte. `GOOGLE_ACCOUNT` = inscription Google, pas de mot de passe. */
   from_service?: string | null
   fromService?: string | null
@@ -68,10 +74,16 @@ export interface BackendLoginResponse {
   member: {
     user: UserDto
     profile?: BackendMemberProfile | BackendLoginProfileLegacy[] | null
+    is_admin?: boolean
+    is_superadmin?: boolean
   }
   token: string
   refresh_token?: string
   message?: string
+  is_admin?: boolean
+  is_superadmin?: boolean
+  is_partner?: boolean
+  isPartner?: boolean
 }
 
 export interface TokenPair {
@@ -182,11 +194,18 @@ export interface ApiEvaluation {
   fileContent?: string
   startDate?: string
   endDate?: string
+  /** Présent notamment dans la réponse POST create / parfois le détail. */
+  accessCode?: string
   anticheat?: EvaluationAnticheat
   criteres?: EvaluationCriteresRequest
   option?: ApiQuestionOptionBlock[]
   ouverte?: ApiQuestionOuverteBlock[]
   caseStudy?: ApiQuestionCaseStudyBlock[]
+  typeEvaluationId?: number
+  typeEvaluation?: TypeEvaluationEntity | string | null
+  is_silent?: boolean
+  isSilent?: boolean
+  silent?: boolean
 }
 
 export interface ApiEvaluationsListResponse {
@@ -264,6 +283,19 @@ export interface EvaluationRequest {
   option?: QuestionOptionRequestDAO[]
   ouverte?: QuestionOuverteRequestDAO[]
   caseStudy?: QuestionCaseStudyRequestDAO[]
+  /** Catalogue universitaire (seed). */
+  typeEvaluationId?: number
+  typeEvaluation?: string
+  type?: string
+  typeEvaluationCode?: string
+}
+
+export interface TypeEvaluationEntity {
+  id: number
+  code?: string
+  name?: string
+  isActive?: boolean
+  active?: boolean
 }
 
 export interface QuestionRequest {
@@ -498,10 +530,14 @@ export interface DocumentRequest {
   title?: string
   description?: string
   typeDocument?: number
+  resourceKind?: string
   backGroundImage?: string
   fileBook?: string
-  price?: number
+  price?: number | null
   deviseId?: number
+  is_view?: boolean
+  isView?: boolean
+  commissionPercent?: number
 }
 
 export interface DocumentEntity {
@@ -510,12 +546,17 @@ export interface DocumentEntity {
   title?: string
   description?: string
   typeDocument?: number
+  resourceKind?: string
   backGroundImage?: string
   fileBook?: string
-  price?: number
+  /** Null si `is_view` est false côté API. */
+  price?: number | null
   deviseId?: number
+  is_view?: boolean
+  isView?: boolean
   datePublication?: string
   active?: boolean
+  isActive?: boolean
   premium?: boolean
 }
 
@@ -598,6 +639,9 @@ export interface ContenuEntity {
   fileContent?: string
   createdAt?: string
   active?: boolean
+  isActive?: boolean
+  is_interactive?: boolean
+  isInteractive?: boolean
 }
 
 export interface StatusPost {

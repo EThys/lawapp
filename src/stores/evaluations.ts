@@ -34,6 +34,8 @@ import {
   sortEvaluationsNewestFirst,
   parseApiEvaluationId,
   parseCreateEvaluationId,
+  parseCreateEvaluationAccessCode,
+  preferEvaluationAccessCode,
   validateEvaluationPayloadForApi,
   mapSubmissionSummaryToSession,
   mapSubmissionDetailToSession,
@@ -116,9 +118,19 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     saveToStorage(SESSIONS_KEY, sessions.value)
   }
 
+  function teacherOwnershipIds(teacherId?: string | null): Array<string | number> {
+    const auth = useAuthStore()
+    const ids: Array<string | number> = []
+    if (teacherId) ids.push(teacherId)
+    if (auth.currentUser?.id) ids.push(auth.currentUser.id)
+    if (auth.currentUser?.apiUserId != null) ids.push(auth.currentUser.apiUserId)
+    return ids
+  }
+
   function getEvaluationsForTeacher(teacherId: string): Evaluation[] {
     if (isApiEnabled()) {
-      return evaluations.value.filter((e) => isEvaluationOwnedByTeacher(e, teacherId))
+      const ids = teacherOwnershipIds(teacherId)
+      return evaluations.value.filter((e) => isEvaluationOwnedByTeacher(e, ids))
     }
     return evaluations.value.filter((e) => e.teacherId === teacherId)
   }
@@ -258,22 +270,32 @@ export const useEvaluationStore = defineStore('evaluations', () => {
       if (idx >= 0) {
         const prev = evaluations.value[idx]
         const fromPassage = isPassageEvaluationShape(item)
-        const ownedId = prev.createdByUserId || item.createdByUserId
+        const itemOwned =
+          item.createdByUserId && item.createdByUserId !== API_TEACHER_PLACEHOLDER_ID
+            ? item.createdByUserId
+            : undefined
+        const prevOwned =
+          prev.createdByUserId && prev.createdByUserId !== API_TEACHER_PLACEHOLDER_ID
+            ? prev.createdByUserId
+            : undefined
+        const ownedId = itemOwned || prevOwned
         const teacherFromApi = item.teacherId !== API_TEACHER_PLACEHOLDER_ID
         evaluations.value[idx] = {
           ...prev,
           ...item,
           id: prev.id,
+          // Ne pas écraser un vrai accessCode API par le code synthétique EV{id}.
+          code: preferEvaluationAccessCode(prev.code, item.code) ?? item.code,
           createdAt: prev.createdAt || item.createdAt,
           type: prev.type || item.type,
           subject:
             prev.subject && prev.subject !== 'Général' ? prev.subject : item.subject || prev.subject,
           questions: item.questions.length ? item.questions : prev.questions,
-          teacherId: teacherFromApi ? item.teacherId : ownedId ? prev.teacherId : item.teacherId,
+          teacherId: teacherFromApi ? item.teacherId : ownedId || prev.teacherId || item.teacherId,
           teacherName: teacherFromApi
             ? item.teacherName
             : ownedId
-              ? prev.teacherName
+              ? item.teacherName || prev.teacherName
               : item.teacherName,
           createdByUserId: ownedId,
           courseId: prev.courseId ?? item.courseId,
@@ -349,6 +371,21 @@ export const useEvaluationStore = defineStore('evaluations', () => {
           }
         })
         mergeApiEvaluations(mapped)
+        // Garantit la propriété après merge (évite un ancien UUID local qui masque les stats).
+        for (const item of mapped) {
+          const idx = evaluations.value.findIndex(
+            (e) => e.apiId === item.apiId || e.id === item.id || e.id === String(item.apiId),
+          )
+          if (idx < 0) continue
+          evaluations.value[idx] = {
+            ...evaluations.value[idx],
+            teacherId,
+            createdByUserId: teacherId,
+            teacherName,
+            isFromApi: true,
+          }
+        }
+        if (mapped.length) persistEvaluations()
       } catch (e) {
         apiError.value = extractApiError(e)
       }
@@ -453,9 +490,10 @@ export const useEvaluationStore = defineStore('evaluations', () => {
       }
       const mapped = mergedSummaries.map((item) => mapAnswerableSummaryToLocal(item, 'Enseignant'))
       const teacherId = useAuthStore().currentUser?.id
+      const ownerIds = teacherOwnershipIds(teacherId)
       // Le catalogue étudiant ne doit pas effacer les épreuves créées par l'enseignant.
       const kept = evaluations.value.filter(
-        (e) => !e.isFromApi || isEvaluationOwnedByTeacher(e, teacherId),
+        (e) => !e.isFromApi || isEvaluationOwnedByTeacher(e, ownerIds),
       )
       const keptApiIds = new Set(kept.map((e) => e.apiId).filter((id) => id != null))
       evaluations.value = [
@@ -649,6 +687,8 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     teacherName: string
     subject: string
     type: EvaluationType
+    typeEvaluationId?: number
+    typeEvaluation?: string
     durationMinutes: number
     fileContent?: string
     antiCheat?: Partial<AntiCheatConfig>
@@ -657,6 +697,8 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     requireEnrollment?: boolean
     presentOnly?: boolean
     sessionDate?: string | null
+    /** false = rester en brouillon API (ex. attente validation établissement). Défaut: true. */
+    publish?: boolean
   }): Promise<Evaluation> {
     const token = localStorage.getItem(TOKEN_KEY)?.trim()
     if (!token) {
@@ -698,6 +740,9 @@ export const useEvaluationStore = defineStore('evaluations', () => {
             data.settings?.allowDocumentUpload ?? DEFAULT_SETTINGS.allowDocumentUpload,
         },
         classroomId: classroomApiId,
+        type: data.type,
+        typeEvaluationId: data.typeEvaluationId,
+        typeEvaluation: data.typeEvaluation,
       }),
     )
 
@@ -706,18 +751,25 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     }
 
     if (import.meta.env.DEV) {
-      console.info('[LawApp] POST private/evaluations payload', payload)
+      console.info('[LawApp50] POST private/evaluations payload', payload)
     }
 
     try {
       const createRes = await evaluationsApi.createEvaluation(payload)
-      const createdApiId = parseCreateEvaluationId(createRes as Record<string, unknown>)
-      // continue below with createdApiId
-      return await finalizeCreatedEvaluation(data, payload, createdApiId)
+      const createObj = createRes as Record<string, unknown>
+      const createdApiId = parseCreateEvaluationId(createObj)
+      const accessCode = parseCreateEvaluationAccessCode(createObj)
+      return await finalizeCreatedEvaluation(
+        data,
+        payload,
+        createdApiId,
+        data.publish !== false,
+        accessCode,
+      )
     } catch (e) {
       if (import.meta.env.DEV) {
         const err = e as { status?: number; data?: unknown; message?: string }
-        console.warn('[LawApp] create evaluation failed', err.status, err.data ?? err.message, payload)
+        console.warn('[LawApp50] create evaluation failed', err.status, err.data ?? err.message, payload)
       }
       throw e
     }
@@ -735,18 +787,26 @@ export const useEvaluationStore = defineStore('evaluations', () => {
       subject: string
       type: EvaluationType
       durationMinutes: number
-    fileContent?: string
-    antiCheat?: Partial<AntiCheatConfig>
-    settings?: Partial<EvaluationSettings>
-    courseId?: string | null
-    requireEnrollment?: boolean
-    presentOnly?: boolean
-    sessionDate?: string | null
-  },
-  payload: ReturnType<typeof mapLocalQuestionsToApiRequest>,
-  createdApiId: number | null,
-): Promise<Evaluation> {
-  const localExtras = {
+      fileContent?: string
+      antiCheat?: Partial<AntiCheatConfig>
+      settings?: Partial<EvaluationSettings>
+      courseId?: string | null
+      requireEnrollment?: boolean
+      presentOnly?: boolean
+      sessionDate?: string | null
+    },
+    payload: ReturnType<typeof mapLocalQuestionsToApiRequest>,
+    createdApiId: number | null,
+    shouldPublish = true,
+    accessCodeFromCreate: string | null = null,
+  ): Promise<Evaluation> {
+    const resolvedCode =
+      preferEvaluationAccessCode(
+        accessCodeFromCreate,
+        createdApiId != null ? `EV${createdApiId}` : null,
+      ) ?? (createdApiId != null ? `EV${createdApiId}` : generateCode())
+
+    const localExtras: Partial<Evaluation> = {
       teacherId: data.teacherId,
       createdByUserId: data.teacherId,
       teacherName: data.teacherName,
@@ -760,14 +820,36 @@ export const useEvaluationStore = defineStore('evaluations', () => {
       requireEnrollment: data.requireEnrollment ?? false,
       presentOnly: data.presentOnly ?? false,
       sessionDate: data.sessionDate ?? null,
+      code: resolvedCode,
+      requiresAccessCode: !data.courseId,
+      sharedToClassAt: shouldPublish ? new Date().toISOString() : null,
     }
 
     if (createdApiId != null) {
+      // Sans publish, l’épreuve reste souvent invisible côté catalogue / étudiants.
+      if (shouldPublish) {
+        const published = await publishEvaluationOnApiById(createdApiId, {
+          classroomId:
+            payload.criteres && typeof payload.criteres === 'object'
+              ? (payload.criteres as { classroomId?: number }).classroomId
+              : undefined,
+          presentOnly: data.presentOnly === true ? true : undefined,
+        })
+        if (!published.ok && import.meta.env.DEV) {
+          console.warn('[LawApp50] publish after create failed', published.error)
+        }
+      }
       const fromServer = await fetchEvaluationById(createdApiId)
       if (fromServer) {
+        const code = preferEvaluationAccessCode(
+          accessCodeFromCreate,
+          fromServer.code,
+          resolvedCode,
+        )!
         updateEvaluation(fromServer.id, {
           ...localExtras,
           apiId: createdApiId,
+          code,
           fileContent: data.fileContent ?? fromServer.fileContent,
           compteur: payload.compteur,
         })
@@ -789,9 +871,11 @@ export const useEvaluationStore = defineStore('evaluations', () => {
       evaluations.value[0]
 
     if (created) {
+      const code = preferEvaluationAccessCode(accessCodeFromCreate, created.code, resolvedCode)!
       updateEvaluation(created.id, {
         ...localExtras,
         apiId: created.apiId ?? createdApiId ?? undefined,
+        code,
         fileContent: data.fileContent ?? created.fileContent,
         compteur: payload.compteur,
       })
@@ -807,13 +891,18 @@ export const useEvaluationStore = defineStore('evaluations', () => {
         fileContent: data.fileContent,
         startDate: payload.startDate,
         endDate: payload.endDate,
+        accessCode: accessCodeFromCreate ?? undefined,
         option: payload.option as ApiEvaluation['option'],
         ouverte: payload.ouverte as ApiEvaluation['ouverte'],
         caseStudy: payload.caseStudy as ApiEvaluation['caseStudy'],
+        criteres: payload.criteres,
       }
       const fallback = mapApiEvaluationToLocal(apiEvaluation, data.teacherName)
       mergeApiEvaluations([fallback])
-      updateEvaluation(fallback.id, localExtras)
+      updateEvaluation(fallback.id, {
+        ...localExtras,
+        code: preferEvaluationAccessCode(accessCodeFromCreate, fallback.code, resolvedCode)!,
+      })
       return getById(fallback.id) ?? fallback
     }
 
@@ -837,7 +926,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     }
     try {
       if (import.meta.env.DEV) {
-        console.info('[LawApp] POST protected/evaluations/%s/reponses', apiId, {
+        console.info('[LawApp50] POST protected/evaluations/%s/reponses', apiId, {
           answersCount: answers.length,
         })
       }
@@ -932,10 +1021,11 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     const auth = useAuthStore()
     const teacherId = auth.currentUser?.id
     if (!teacherId) return
+    const ids = teacherOwnershipIds(teacherId)
     const apiIds = [
       ...new Set(
         evaluations.value
-          .filter((e) => e.apiId != null && isEvaluationOwnedByTeacher(e, teacherId))
+          .filter((e) => e.apiId != null && isEvaluationOwnedByTeacher(e, ids))
           .map((e) => e.apiId as number),
       ),
     ]
@@ -1226,7 +1316,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     try {
       if (import.meta.env.DEV) {
         console.info(
-          '[LawApp] POST private/evaluations/%s/submissions/%s/notes',
+          '[LawApp50] POST private/evaluations/%s/submissions/%s/notes',
           evalId,
           subId,
           grades,
@@ -1561,13 +1651,59 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     )
   }
 
-  function publishEvaluationCode(
-    evaluationId: string
-  ): { ok: true } | { ok: false; error: string } {
+  /** PUT private/evaluations/{id}/publish */
+  async function publishEvaluationOnApiById(
+    apiId: number,
+    extras: Record<string, unknown> = {},
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (!isApiEnabled()) return { ok: true }
+    try {
+      const body: Record<string, unknown> = { ...extras }
+      Object.keys(body).forEach((k) => {
+        if (body[k] == null) delete body[k]
+      })
+      await evaluationsApi.publishEvaluation(apiId, body)
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, error: extractApiError(e) }
+    }
+  }
+
+  async function publishEvaluationOnApi(
+    evaluationId: string,
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    const evaluation = getById(evaluationId)
+    if (!evaluation) return { ok: false, error: 'Évaluation introuvable.' }
+    const apiId =
+      evaluation.apiId ??
+      parseApiEvaluationId(evaluation.id) ??
+      parseApiEvaluationId(evaluation.code)
+    if (apiId == null) {
+      // Mode local / pas encore sync API : on laisse le publish local.
+      return { ok: true }
+    }
+    const courseStore = useCourseStore()
+    const classroomApiId = evaluation.courseId
+      ? courseStore.getById(evaluation.courseId)?.apiId
+      : undefined
+    return publishEvaluationOnApiById(apiId, {
+      classroomId: classroomApiId,
+      presentOnly: evaluation.presentOnly === true ? true : undefined,
+    })
+  }
+
+  async function publishEvaluationCode(
+    evaluationId: string,
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
     const evaluation = getById(evaluationId)
     if (!evaluation) return { ok: false, error: 'Évaluation introuvable.' }
     if (evaluation.status !== 'active') {
-      return { ok: false, error: 'Activez l\'évaluation avant de générer le code.' }
+      return { ok: false, error: "Activez l'évaluation avant de générer le code." }
+    }
+
+    if (isApiEnabled()) {
+      const published = await publishEvaluationOnApi(evaluationId)
+      if (!published.ok) return published
     }
 
     updateEvaluation(evaluationId, {
@@ -1578,16 +1714,19 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     return { ok: true }
   }
 
-  function shareEvaluationToClass(
-    evaluationId: string
-  ): { ok: true } | { ok: false; error: string } {
+  async function shareEvaluationToClass(
+    evaluationId: string,
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
     const evaluation = getById(evaluationId)
     if (!evaluation) return { ok: false, error: 'Évaluation introuvable.' }
     if (evaluation.status !== 'active') {
-      return { ok: false, error: 'Activez l\'évaluation avant de la partager.' }
+      return { ok: false, error: "Activez l'évaluation avant de la partager." }
     }
     if (!evaluation.courseId) {
-      return { ok: false, error: 'Liez cette évaluation à une salle pour la partager à vos étudiants inscrits.' }
+      return {
+        ok: false,
+        error: 'Liez cette évaluation à une salle pour la partager à vos étudiants inscrits.',
+      }
     }
 
     const courseStore = useCourseStore()
@@ -1595,6 +1734,11 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     if (!course) return { ok: false, error: 'Salle introuvable.' }
     if (course.studentUserIds.length === 0) {
       return { ok: false, error: 'Aucun étudiant inscrit dans votre salle.' }
+    }
+
+    if (isApiEnabled()) {
+      const published = await publishEvaluationOnApi(evaluationId)
+      if (!published.ok) return published
     }
 
     updateEvaluation(evaluationId, {
@@ -1630,6 +1774,7 @@ export const useEvaluationStore = defineStore('evaluations', () => {
     loadPassageFromApi,
     resolveForStudentExam,
     createEvaluationOnApi,
+    publishEvaluationOnApi,
     submitAnswersToApi,
     syncSubmissionsForEvaluation,
     syncAllTeacherSubmissions,

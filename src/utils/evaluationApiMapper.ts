@@ -28,17 +28,78 @@ export const API_TEACHER_PLACEHOLDER_ID = 'api-backend'
 
 const API_TEACHER_ID = API_TEACHER_PLACEHOLDER_ID
 
+/** Map UI locale → code API type-evaluations. */
+export function localEvaluationTypeToApiCode(type: EvaluationType): string {
+  switch (type) {
+    case 'tp':
+      return 'TRAVAIL_PRATIQUE'
+    case 'interro':
+      return 'INTERROGATION'
+    case 'devoir':
+      return 'DEVOIR'
+    case 'exercice':
+      return 'EVALUATION'
+    default:
+      return 'EVALUATION'
+  }
+}
+
+export function resolveApiEvaluationType(api: {
+  typeEvaluationId?: number
+  typeEvaluation?: unknown
+}): {
+  localType: EvaluationType
+  label?: string
+  id?: number
+  code?: string
+} {
+  const te = api.typeEvaluation
+  let code = ''
+  let name = ''
+  let id = api.typeEvaluationId
+  if (typeof te === 'string') {
+    code = te
+    name = te
+  } else if (te && typeof te === 'object') {
+    const o = te as Record<string, unknown>
+    code = typeof o.code === 'string' ? o.code : ''
+    name = typeof o.name === 'string' ? o.name : code
+    if (typeof o.id === 'number') id = o.id
+  }
+  const upper = code.toUpperCase()
+  let localType: EvaluationType = 'interro'
+  if (upper.includes('TP') || upper.includes('PRATIQUE')) localType = 'tp'
+  else if (upper.includes('DEVOIR')) localType = 'devoir'
+  else if (upper.includes('INTERRO')) localType = 'interro'
+  else if (upper.includes('EXERC') || upper === 'EVALUATION') localType = 'exercice'
+  return {
+    localType,
+    label: name || undefined,
+    id,
+    code: code || undefined,
+  }
+}
+
 /** Évaluation créée / gérée par l’enseignant connecté (pas le catalogue public). */
 export function isEvaluationOwnedByTeacher(
   evaluation: { teacherId?: string; createdByUserId?: string },
-  teacherUserId: string | undefined | null,
+  teacherUserId: string | undefined | null | Array<string | number | null | undefined>,
 ): boolean {
-  if (!teacherUserId) return false
-  if (evaluation.createdByUserId === teacherUserId) return true
-  return (
-    evaluation.teacherId === teacherUserId &&
-    evaluation.teacherId !== API_TEACHER_PLACEHOLDER_ID
-  )
+  const candidates = (Array.isArray(teacherUserId) ? teacherUserId : [teacherUserId])
+    .map((id) => (id == null ? '' : String(id).trim()))
+    .filter(Boolean)
+  if (!candidates.length) return false
+
+  for (const id of candidates) {
+    if (evaluation.createdByUserId === id) return true
+    if (
+      evaluation.teacherId === id &&
+      evaluation.teacherId !== API_TEACHER_PLACEHOLDER_ID
+    ) {
+      return true
+    }
+  }
+  return false
 }
 
 export function evaluationCodeFromApiId(id: number): string {
@@ -166,15 +227,20 @@ export function mapApiEvaluationToLocal(
   }
 
   const fromAnticheat = mapApiAnticheatToLocal(api.anticheat ?? null)
+  const typeMeta = resolveApiEvaluationType(api)
 
   const now = new Date().toISOString()
+  const apiAccessCode = api.accessCode?.trim() || api.criteres?.accessCode?.trim() || null
   return {
     id: String(api.id),
     apiId: api.id,
-    code: evaluationCodeFromApiId(api.id),
+    code: preferEvaluationAccessCode(apiAccessCode, evaluationCodeFromApiId(api.id))!,
     title: api.title,
     description: api.description ?? '',
-    type: 'interro' as EvaluationType,
+    type: typeMeta.localType,
+    typeLabel: typeMeta.label,
+    typeEvaluationId: typeMeta.id,
+    typeEvaluationCode: typeMeta.code,
     status: inferStatus(api.startDate, api.endDate),
     durationMinutes:
       api.compteur === 0
@@ -647,6 +713,9 @@ export function mapLocalQuestionsToApiRequest(data: {
   settings?: Pick<EvaluationSettings, 'shuffleQuestions' | 'allowDocumentUpload'>
   classroomId?: number
   accessCode?: string
+  typeEvaluationId?: number
+  typeEvaluation?: string
+  type?: EvaluationType
 }): EvaluationRequest {
   const option: EvaluationRequest['option'] = []
   const ouverte: EvaluationRequest['ouverte'] = []
@@ -698,6 +767,9 @@ export function mapLocalQuestionsToApiRequest(data: {
   const antiCheat = data.antiCheat ?? DEFAULT_ANTI_CHEAT
   const shuffle = data.settings?.shuffleQuestions ?? DEFAULT_SETTINGS.shuffleQuestions
 
+  const typeCode =
+    data.typeEvaluation?.trim() ||
+    (data.type ? localEvaluationTypeToApiCode(data.type) : undefined)
   const body: EvaluationRequest = {
     title: data.title.trim() || 'Évaluation',
     description: description || data.title.trim(),
@@ -713,6 +785,9 @@ export function mapLocalQuestionsToApiRequest(data: {
       classroomId: data.classroomId,
       accessCode: data.accessCode,
     }),
+    typeEvaluationId: data.typeEvaluationId,
+    typeEvaluation: typeCode,
+    type: typeCode,
   }
   if (option.length) body.option = option
   if (ouverte.length) body.ouverte = ouverte
@@ -789,6 +864,18 @@ export function sanitizeEvaluationRequest(payload: EvaluationRequest): Evaluatio
       accessCode: c.accessCode?.trim() || undefined,
     }
   }
+  if (payload.typeEvaluationId != null && Number(payload.typeEvaluationId) > 0) {
+    body.typeEvaluationId = Number(payload.typeEvaluationId)
+  }
+  const typeCode =
+    payload.typeEvaluation?.trim() ||
+    payload.typeEvaluationCode?.trim() ||
+    payload.type?.trim()
+  if (typeCode) {
+    body.typeEvaluation = typeCode
+    body.type = typeCode
+    body.typeEvaluationCode = typeCode
+  }
   if (cleanOptions.length) body.option = cleanOptions
   if (cleanOuverte.length) body.ouverte = cleanOuverte
   if (cleanCaseStudy.length) body.caseStudy = cleanCaseStudy
@@ -806,6 +893,42 @@ export function parseCreateEvaluationId(res: Record<string, unknown>): number | 
     if (!/id/i.test(key)) continue
     if (typeof val === 'number' && val > 0) return val
     if (typeof val === 'string' && /^\d+$/.test(val)) return Number(val)
+  }
+  return null
+}
+
+/** Code d’accès renvoyé à la création (POST) — distinct du code synthétique EV{id}. */
+export function parseCreateEvaluationAccessCode(res: Record<string, unknown>): string | null {
+  const direct = [res.accessCode, res.access_code]
+  for (const val of direct) {
+    if (typeof val === 'string' && val.trim()) return val.trim()
+  }
+  const nested = res.criteres
+  if (nested && typeof nested === 'object') {
+    const c = nested as Record<string, unknown>
+    const fromCriteres = c.accessCode ?? c.access_code
+    if (typeof fromCriteres === 'string' && fromCriteres.trim()) return fromCriteres.trim()
+  }
+  // `code` seul : ignorer EV123 / ids numériques (ce n’est pas le secret étudiant).
+  if (typeof res.code === 'string' && res.code.trim() && !/^EV\d+$/i.test(res.code.trim())) {
+    return res.code.trim()
+  }
+  return null
+}
+
+export function isSyntheticEvaluationCode(code: string | null | undefined): boolean {
+  return !code?.trim() || /^EV\d+$/i.test(code.trim())
+}
+
+/** Préfère un vrai accessCode API au code local EV{id}. */
+export function preferEvaluationAccessCode(
+  ...candidates: Array<string | null | undefined>
+): string | null {
+  for (const c of candidates) {
+    if (c?.trim() && !isSyntheticEvaluationCode(c)) return c.trim()
+  }
+  for (const c of candidates) {
+    if (c?.trim()) return c.trim()
   }
   return null
 }

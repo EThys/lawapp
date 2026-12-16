@@ -11,11 +11,15 @@ import AppBadge from '@/components/ui/AppBadge.vue'
 import AppStepper from '@/components/ui/AppStepper.vue'
 import AppSuggest, { type SuggestItem } from '@/components/ui/AppSuggest.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import AppCombobox from '@/components/ui/AppCombobox.vue'
 import AppDisclosure from '@/components/ui/AppDisclosure.vue'
 import AppChoicePills from '@/components/ui/AppChoicePills.vue'
 import { EVALUATION_TYPE_LABELS, type EvaluationType, type Question, type QuestionType } from '@/types'
 import { isApiEnabled } from '@/config/features'
 import { extractApiError } from '@/api/client'
+import { listTypeEvaluations } from '@/api/evaluations'
+import type { TypeEvaluationEntity } from '@/api/types'
+import { resolveApiEvaluationType } from '@/utils/evaluationApiMapper'
 import { generateId, toDateInputValue, fromDateInputValue, formatEvaluationPeriod, formatMinutes, readFileAsDataUrl } from '@/utils/helpers'
 import { resolveEvaluationDurationMinutes } from '@/utils/evaluationApiMapper'
 import { getTodayDateString } from '@/utils/access'
@@ -69,6 +73,9 @@ const title = ref('')
 const description = ref('')
 const subject = ref('')
 const type = ref<EvaluationType>('interro')
+const typeEvaluationId = ref<number | undefined>(undefined)
+const typeEvaluationCode = ref<string | undefined>(undefined)
+const apiTypeEvaluations = ref<TypeEvaluationEntity[]>([])
 const durationMinutes = ref<number | string>(30)
 const instructions = ref('')
 const shuffleQuestions = ref(false)
@@ -110,13 +117,8 @@ const promotionCatalogLabels = computed((): string[] =>
     .filter((n): n is string => !!n),
 )
 const audienceMode = ref<EvaluationAudienceMode>('open')
-const cohortRoomMode = ref<'new' | 'existing'>('new')
-const cohortNewName = ref('')
-const cohortNewDesc = ref('')
-const cohortRoomModeOptions = [
-  { value: 'new' as const, label: 'Créer la salle', hint: 'Maintenant' },
-  { value: 'existing' as const, label: 'Salle existante', hint: 'Déjà créée' },
-]
+/** Nom saisi / choisi pour la salle Formation (combobox suggestions). */
+const cohortRoomLabel = ref('')
 const audienceInstitutionKey = ref('')
 const audienceFaculty = ref('')
 const selectedPromotions = ref<string[]>([])
@@ -246,6 +248,21 @@ const classroomOptions = computed(() =>
     })),
 )
 
+const cohortRoomSuggestions = computed(() =>
+  classroomOptions.value.map((c) => c.label).filter(Boolean),
+)
+
+watch(cohortRoomLabel, (label) => {
+  if (publicationScope.value !== 'cohort') return
+  const normalized = label.trim().toLowerCase()
+  if (!normalized) {
+    courseId.value = null
+    return
+  }
+  const hit = classroomOptions.value.find((c) => c.label.trim().toLowerCase() === normalized)
+  courseId.value = hit?.value ?? null
+})
+
 watch(publicationScope, (scope) => {
   if (scope === 'cohort') {
     useClassroom.value = true
@@ -271,25 +288,16 @@ watch(publicationScope, (scope) => {
 
 async function ensureCohortRoom(): Promise<boolean> {
   if (publicationScope.value !== 'cohort') return true
-  if (cohortRoomMode.value === 'existing') {
-    if (!courseId.value) {
-      errors.value = ['Choisissez une salle de formation existante.']
-      return false
-    }
-    return true
-  }
-  const name = cohortNewName.value.trim()
+  const name = cohortRoomLabel.value.trim()
   if (!name) {
-    errors.value = ['Donnez un nom à la salle de formation (créée avec cette évaluation).']
+    errors.value = ['Choisissez ou saisissez une salle de formation.']
     return false
   }
+  // Suggestion existante déjà liée via watch(cohortRoomLabel).
+  if (courseId.value) return true
   if (!auth.currentUser) return false
   if (isApiEnabled()) {
-    const result = await classroomStore.create(
-      name,
-      cohortNewDesc.value,
-      'training_cohort',
-    )
+    const result = await classroomStore.create(name, '', 'training_cohort')
     if (!result.ok) {
       errors.value = [result.error]
       return false
@@ -301,7 +309,7 @@ async function ensureCohortRoom(): Promise<boolean> {
       teacherId: auth.currentUser.id,
       teacherName: `${auth.currentUser.firstName} ${auth.currentUser.lastName}`,
       name,
-      subject: cohortNewDesc.value.trim() || 'Formation',
+      subject: 'Formation',
       roomKind: 'training_cohort',
     })
     courseId.value = cls.id
@@ -379,10 +387,6 @@ const questions = ref<Question[]>([createEmptyQuestion('qcm')])
 const errors = ref<string[]>([])
 const saving = ref(false)
 
-function goCreateClassroom() {
-  void router.push('/teacher/courses?create=1')
-}
-
 watch(useClassroom, async (enabled) => {
   if (!enabled) {
     courseId.value = null
@@ -412,6 +416,13 @@ onMounted(async () => {
         catalogStore.syncMatieres(),
         catalogStore.syncAll(),
         catalogStore.syncFaculties(),
+        listTypeEvaluations()
+          .then((list) => {
+            apiTypeEvaluations.value = list.filter((t) => t.isActive !== false && t.active !== false)
+          })
+          .catch(() => {
+            apiTypeEvaluations.value = []
+          }),
       ])
     } finally {
       classroomsLoading.value = false
@@ -461,6 +472,10 @@ onMounted(async () => {
       audienceFaculty.value = eval_.audienceFaculty ?? ''
       selectedPromotions.value = [...(eval_.audiencePromotionLabels ?? [])]
       targetStudentIds.value = [...(eval_.audienceStudentUserIds ?? [])]
+      if (eval_.courseId) {
+        const room = teacherCourses.value.find((c) => c.id === eval_.courseId)
+        cohortRoomLabel.value = room?.name ?? ''
+      }
     }
   }
 })
@@ -653,6 +668,23 @@ function clearAnnex() {
   evaluationAnnexError.value = ''
 }
 
+function onApiTypeChange(rawId: string) {
+  const id = Number(rawId)
+  const found = apiTypeEvaluations.value.find((t) => t.id === id)
+  if (!found) {
+    typeEvaluationId.value = undefined
+    typeEvaluationCode.value = undefined
+    return
+  }
+  typeEvaluationId.value = found.id
+  typeEvaluationCode.value = found.code
+  const mapped = resolveApiEvaluationType({
+    typeEvaluationId: found.id,
+    typeEvaluation: found,
+  })
+  type.value = mapped.localType
+}
+
 function buildData() {
   const availableFrom = scheduleEnabled.value ? fromDateInputValue(availableFromDate.value) : null
   const availableUntil = scheduleEnabled.value ? fromDateInputValue(availableUntilDate.value, true) : null
@@ -660,6 +692,8 @@ function buildData() {
     title: title.value.trim(),
     description: description.value.trim(),
     type: type.value,
+    typeEvaluationId: typeEvaluationId.value,
+    typeEvaluation: typeEvaluationCode.value,
     durationMinutes: chronoMinutes(),
     subject: subject.value.trim(),
     questions: questions.value.map((q) => ({ ...q, points: Number(q.points) })),
@@ -804,6 +838,8 @@ async function saveEvaluation(
         ...data,
         teacherId: user.id,
         teacherName: `${user.firstName} ${user.lastName}`,
+        // Attente validation établissement → ne pas appeler PUT …/publish tout de suite.
+        publish: !publication.institutionPublicationPending,
       })
       store.updateEvaluation(evaluation.id, { ...publication, ...audience, accessCodeExpiresAt })
       await store.syncFromApi()
@@ -839,6 +875,10 @@ const scheduledLabel = computed(() => {
 })
 
 const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationType, string][]
+const selectedApiTypeId = computed({
+  get: () => (typeEvaluationId.value != null ? String(typeEvaluationId.value) : ''),
+  set: (v: string) => onApiTypeChange(v),
+})
 </script>
 
 <template>
@@ -891,6 +931,21 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
           <div class="space-y-1.5">
             <label class="block text-xs font-medium text-ink-muted uppercase tracking-wide">Type d'évaluation</label>
             <select
+              v-if="apiTypeEvaluations.length"
+              v-model="selectedApiTypeId"
+              class="w-full min-h-11 px-3.5 py-2.5 border border-line bg-white text-base sm:text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
+            >
+              <option value="" disabled>Choisir un type</option>
+              <option
+                v-for="t in apiTypeEvaluations"
+                :key="t.id"
+                :value="String(t.id)"
+              >
+                {{ t.name || t.code || `Type ${t.id}` }}
+              </option>
+            </select>
+            <select
+              v-else
               v-model="type"
               class="w-full min-h-11 px-3.5 py-2.5 border border-line bg-white text-base sm:text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/20"
             >
@@ -977,7 +1032,7 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
               <p class="text-sm text-ink-muted">
                 Aucune salle sur votre compte. Créez-en une, puis revenez lier l’évaluation.
               </p>
-              <AppButton type="button" variant="outline" size="sm" @click="goCreateClassroom">
+              <AppButton type="button" variant="outline" size="sm" to="/teacher/courses?create=1">
                 <Users class="w-4 h-4" />
                 Créer une salle
               </AppButton>
@@ -1234,35 +1289,16 @@ const evaluationTypes = Object.entries(EVALUATION_TYPE_LABELS) as [EvaluationTyp
         >
           <p class="text-sm text-ink-muted">
             <strong class="font-medium text-ink">Formation / indépendant</strong> - hors catalogue public.
-            Créez la salle <strong class="font-medium text-ink">en même temps</strong> que l’évaluation, puis
-            partagez le lien d’invitation (Mes salles).
+            Choisissez une salle existante ou saisissez un nouveau nom (création à l’enregistrement).
           </p>
-          <AppChoicePills v-model="cohortRoomMode" :options="cohortRoomModeOptions" />
-          <template v-if="cohortRoomMode === 'new'">
-            <AppInput
-              v-model="cohortNewName"
-              label="Nom de la salle / cohorte"
-              placeholder="Atelier droit social - mars 2026"
-              required
-            />
-            <AppTextarea
-              v-model="cohortNewDesc"
-              label="Description (optionnel)"
-              placeholder="Public, objectifs…"
-              :rows="2"
-            />
-          </template>
-          <template v-else>
-            <AppSelect
-              v-model="courseIdModel"
-              label="Salle formation existante"
-              :options="classroomOptions"
-              placeholder="Choisir…"
-            />
-            <p v-if="!classroomOptions.length" class="text-xs text-ink-muted">
-              Aucune salle « Formation » - utilisez « Créer la salle » ci-dessus.
-            </p>
-          </template>
+          <AppCombobox
+            v-model="cohortRoomLabel"
+            label="Salle / cohorte"
+            :options="cohortRoomSuggestions"
+            placeholder="Choisir ou saisir un nom…"
+            hint="Suggestions : vos salles Formation. Un nom nouveau crée la salle."
+            required
+          />
         </div>
 
         <div v-if="publicationScope === 'open'" class="mt-5 pt-4 border-t border-line">

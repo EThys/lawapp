@@ -2,7 +2,7 @@
 
 import { computed, ref, watch, onMounted } from 'vue'
 
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { useEvaluationStore } from '@/stores/evaluations'
 
@@ -43,46 +43,64 @@ import AppShimmerStats from '@/components/loading/AppShimmerStats.vue'
 
 import { getGroupShareUrl } from '@/utils/access'
 
-import { ClipboardList, Clock, Users, Copy, Check, Radio, Link, Share2, ShieldAlert, CheckCircle, CalendarCheck, Plus } from '@lucide/vue'
+import {
+  ClipboardList,
+  Clock,
+  Users,
+  Copy,
+  Check,
+  Radio,
+  Link,
+  Share2,
+  ShieldAlert,
+  CheckCircle,
+  CalendarCheck,
+  Plus,
+  RefreshCw,
+  ArrowRight,
+} from '@lucide/vue'
+import { EVALUATION_TYPE_LABELS, SESSION_STATUS_LABELS } from '@/types'
+import { evaluationStatusDisplay } from '@/utils/institutionAffiliation'
+import { submissionSessionId } from '@/utils/evaluationApiMapper'
 
+const router = useRouter()
 const store = useEvaluationStore()
-
 const auth = useAuthStore()
-
 const teacherStore = useTeacherStore()
-
 const courseStore = useCourseStore()
 const classroomStore = useClassroomStore()
 
-
-
 const copiedClassLink = ref(false)
-
 const copiedClassCode = ref(false)
-
 const classError = ref('')
-
 const classSuccess = ref('')
-
 const generatingClass = ref(false)
-
 const sharingClass = ref(false)
-
 const showClassroomSection = ref(false)
-
 const presenceCourseFilter = ref('all')
+const refreshing = ref(false)
 
 const teacherId = computed(() => auth.currentUser?.id ?? '')
 const statsLoading = ref(isApiEnabled())
 
-onMounted(() => {
-  if (isApiEnabled()) void teacherStore.loadMyProfile()
-  if (isApiEnabled()) {
-    void store.syncFromApi().finally(() => {
-      statsLoading.value = false
-    })
+async function refreshTeacherData() {
+  if (!isApiEnabled()) return
+  refreshing.value = true
+  statsLoading.value = true
+  try {
+    await Promise.all([
+      teacherStore.loadMyProfile(),
+      store.syncFromApi(),
+      classroomStore.syncMine(),
+    ])
+  } finally {
+    statsLoading.value = false
+    refreshing.value = false
   }
-  if (isApiEnabled()) void classroomStore.syncMine()
+}
+
+onMounted(() => {
+  if (isApiEnabled()) void refreshTeacherData()
 })
 
 const { showShimmer: evaluationsShimmer } = useServerShimmer(
@@ -138,50 +156,65 @@ const myEvaluations = computed(() =>
   auth.currentUser ? store.getTeacherEvaluationsSorted(auth.currentUser.id) : [],
 )
 
+const teacherSessions = computed(() =>
+  auth.currentUser ? store.getSessionsForTeacher(auth.currentUser.id) : [],
+)
+
+const recentEvaluations = computed(() => myEvaluations.value.slice(0, 5))
+
+const recentSubmissions = computed(() =>
+  teacherSessions.value
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(b.submittedAt ?? b.startedAt).getTime() -
+        new Date(a.submittedAt ?? a.startedAt).getTime(),
+    )
+    .slice(0, 5),
+)
+
 const stats = computed(() => {
-
   const evals = myEvaluations.value
-
-  const sessions = auth.currentUser
-    ? store.getSessionsForTeacher(auth.currentUser.id)
-    : []
-
+  const sessions = teacherSessions.value
   return {
-
     total: evals.length,
-
     active: evals.filter((e) => e.status === 'active').length,
-
     sessions: sessions.length,
-
-    submitted: sessions.filter((s) => s.status === 'submitted').length,
-
+    submitted: sessions.filter(
+      (s) => s.status === 'submitted' || s.apiSubmissionId != null || !!s.submittedAt,
+    ).length,
     cheaters: sessions.filter((s) => s.violations.length > 0 || s.status === 'failed').length,
-
   }
-
 })
+
+function evaluationLabel(evaluationId: string) {
+  return myEvaluations.value.find((e) => e.id === evaluationId || String(e.apiId) === evaluationId)
+    ?.title
+}
+
+function submissionRowId(session: (typeof teacherSessions.value)[number]) {
+  if (session.apiEvaluationId != null && session.apiSubmissionId != null) {
+    return submissionSessionId(session.apiEvaluationId, session.apiSubmissionId)
+  }
+  return session.id
+}
 
 
 
 function createClassroom() {
-
   if (!auth.currentUser) return
-
+  // Mode API : création locale invisible dans myClassrooms → ouvrir le formulaire salles.
+  if (isApiEnabled()) {
+    void router.push('/teacher/courses?create=1')
+    return
+  }
   courseStore.createCourse({
-
     teacherId: auth.currentUser.id,
-
     teacherName: `${auth.currentUser.firstName} ${auth.currentUser.lastName}`,
-
     name: 'Ma salle',
-
     subject: 'Général',
-
   })
-
   showClassroomSection.value = true
-
 }
 
 
@@ -326,16 +359,114 @@ function shareClassLink() {
       <AppStatCard :value="stats.active" label="Actives" :icon="Clock" :delay="1" />
 
       <RouterLink to="/teacher/submissions" class="block min-w-0">
-        <AppStatCard :value="stats.sessions" label="Soumissions" :icon="Radio" :delay="2" />
+        <AppStatCard :value="stats.submitted" label="Soumissions" :icon="Radio" :delay="2" />
       </RouterLink>
 
       </template>
 
     </div>
 
+    <div
+      v-if="store.apiError"
+      class="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-danger/20 bg-danger-bg px-4 py-3 text-sm text-danger"
+    >
+      <p class="m-0">Impossible de synchroniser vos évaluations. {{ store.apiError }}</p>
+      <AppButton variant="outline" size="sm" :loading="refreshing" @click="refreshTeacherData">
+        <RefreshCw class="w-3.5 h-3.5" />
+        Réessayer
+      </AppButton>
+    </div>
+
     </DashboardSection>
 
+    <DashboardSection>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <AppCard
+          v-reveal="80"
+          title="Évaluations récentes"
+          :subtitle="`${stats.total} au total`"
+          hover
+        >
+          <div v-if="evaluationsShimmer" class="space-y-3">
+            <div v-for="i in 3" :key="i" class="h-12 bg-paper-warm/80 animate-pulse" />
+          </div>
+          <div v-else-if="!recentEvaluations.length" class="py-8 text-center text-sm text-ink-muted">
+            Aucune évaluation pour l’instant.
+            <RouterLink to="/teacher/create" class="block mt-2 text-accent font-medium">
+              Publier une épreuve
+            </RouterLink>
+          </div>
+          <ul v-else class="m-0 p-0 list-none divide-y divide-line">
+            <li v-for="evaluation in recentEvaluations" :key="evaluation.id">
+              <RouterLink
+                :to="`/teacher/evaluation/${evaluation.id}`"
+                class="flex items-start justify-between gap-3 py-3 no-underline group"
+              >
+                <div class="min-w-0">
+                  <p class="m-0 text-sm font-semibold text-brand-dark truncate group-hover:text-brand">
+                    {{ evaluation.title }}
+                  </p>
+                  <p class="m-0 mt-0.5 text-xs text-ink-muted">
+                    {{ evaluation.typeLabel || EVALUATION_TYPE_LABELS[evaluation.type] }}
+                    · {{ evaluationStatusDisplay(evaluation) }}
+                  </p>
+                </div>
+                <ArrowRight class="w-4 h-4 shrink-0 text-ink-faint mt-0.5 group-hover:text-brand" />
+              </RouterLink>
+            </li>
+          </ul>
+          <div class="pt-3 mt-1 border-t border-line">
+            <RouterLink to="/teacher/evaluations" class="text-sm font-medium text-accent no-underline">
+              Voir toutes les évaluations
+            </RouterLink>
+          </div>
+        </AppCard>
 
+        <AppCard
+          v-reveal="100"
+          title="Soumissions récentes"
+          :subtitle="`${stats.submitted} copie(s)`"
+          hover
+        >
+          <div v-if="evaluationsShimmer" class="space-y-3">
+            <div v-for="i in 3" :key="`s-${i}`" class="h-12 bg-paper-warm/80 animate-pulse" />
+          </div>
+          <div v-else-if="!recentSubmissions.length" class="py-8 text-center text-sm text-ink-muted">
+            Aucune soumission pour l’instant.
+          </div>
+          <ul v-else class="m-0 p-0 list-none divide-y divide-line">
+            <li v-for="session in recentSubmissions" :key="session.id">
+              <RouterLink
+                :to="`/teacher/session/${submissionRowId(session)}`"
+                class="flex items-start justify-between gap-3 py-3 no-underline group"
+              >
+                <div class="min-w-0">
+                  <p class="m-0 text-sm font-semibold text-brand-dark truncate group-hover:text-brand">
+                    {{
+                      [session.studentLastName, session.studentFirstName].filter(Boolean).join(' ')
+                        || 'Étudiant'
+                    }}
+                  </p>
+                  <p class="m-0 mt-0.5 text-xs text-ink-muted truncate">
+                    {{ evaluationLabel(session.evaluationId) || 'Évaluation' }}
+                    · {{ SESSION_STATUS_LABELS[session.status] }}
+                    <span v-if="session.score != null"> · {{ session.score }}</span>
+                  </p>
+                </div>
+                <span class="text-[11px] text-ink-faint whitespace-nowrap">
+                  {{ formatDate(session.submittedAt || session.startedAt) }}
+                </span>
+              </RouterLink>
+            </li>
+          </ul>
+          <div class="pt-3 mt-1 border-t border-line">
+            <RouterLink to="/teacher/submissions" class="text-sm font-medium text-accent no-underline">
+              Voir toutes les soumissions
+            </RouterLink>
+          </div>
+        </AppCard>
+      </div>
+    </DashboardSection>
 
     <DashboardSection>
 
@@ -622,15 +753,13 @@ function shareClassLink() {
           </p>
 
           <div class="flex flex-wrap gap-2">
-            <RouterLink to="/teacher/courses?create=1">
-              <AppButton variant="outline" size="sm">
-                <Plus class="w-4 h-4" />
-                Créer une salle
-              </AppButton>
-            </RouterLink>
-            <RouterLink :to="`/teacher/courses/${myClass.id}`">
-              <AppButton variant="outline" size="sm">Gérer la salle</AppButton>
-            </RouterLink>
+            <AppButton variant="outline" size="sm" to="/teacher/courses?create=1">
+              <Plus class="w-4 h-4" />
+              Créer une salle
+            </AppButton>
+            <AppButton variant="outline" size="sm" :to="`/teacher/courses/${myClass.id}`">
+              Gérer la salle
+            </AppButton>
           </div>
 
         </div>

@@ -575,12 +575,15 @@ function removeStudent(studentUserId: string) {
           {{ course.subject }} · {{ enrolledStudents.length }} étudiant(s)
         </p>
       </div>
-      <RouterLink to="/teacher/courses?create=1" class="block sm:inline-block">
-        <AppButton size="sm" variant="outline" class="w-full sm:w-auto min-h-11">
-          <Plus class="w-4 h-4" />
-          Créer une salle
-        </AppButton>
-      </RouterLink>
+      <AppButton
+        size="sm"
+        variant="outline"
+        class="w-full sm:w-auto min-h-11"
+        to="/teacher/courses?create=1"
+      >
+        <Plus class="w-4 h-4" />
+        Créer une salle
+      </AppButton>
     </div>
 
     <AppCard

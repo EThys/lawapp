@@ -272,7 +272,7 @@ function copyLink() {
   setTimeout(() => (copiedLink.value = false), 2000)
 }
 
-function toggleStatus() {
+async function toggleStatus() {
   if (!evaluation.value) return
   if (evaluation.value.status !== 'active') {
     if (
@@ -286,29 +286,42 @@ function toggleStatus() {
       )
       return
     }
+    const published = await store.publishEvaluationOnApi(localEvalId.value)
+    if (!published.ok) {
+      appToast.error(published.error)
+      return
+    }
   }
   const newStatus = evaluation.value.status === 'active' ? 'closed' : 'active'
   store.updateEvaluation(localEvalId.value, {
     status: newStatus,
-    institutionPublicationPending: newStatus === 'active' ? false : evaluation.value.institutionPublicationPending,
+    institutionPublicationPending:
+      newStatus === 'active' ? false : evaluation.value.institutionPublicationPending,
+    sharedToClassAt:
+      newStatus === 'active'
+        ? evaluation.value.sharedToClassAt || new Date().toISOString()
+        : evaluation.value.sharedToClassAt,
   })
 }
 
-function publishOrShare() {
+async function publishOrShare() {
   shareError.value = ''
   shareSuccess.value = ''
   sharing.value = true
-  const result = evaluation.value?.courseId
-    ? store.shareEvaluationToClass(localEvalId.value)
-    : store.publishEvaluationCode(localEvalId.value)
-  sharing.value = false
-  if (!result.ok) {
-    shareError.value = result.error
-    return
+  try {
+    const result = evaluation.value?.courseId
+      ? await store.shareEvaluationToClass(localEvalId.value)
+      : await store.publishEvaluationCode(localEvalId.value)
+    if (!result.ok) {
+      shareError.value = result.error
+      return
+    }
+    shareSuccess.value = evaluation.value?.courseId
+      ? 'Partagé à votre salle. Les étudiants voient le code sur leur app.'
+      : "Code d'accès généré. Partagez-le à vos étudiants."
+  } finally {
+    sharing.value = false
   }
-  shareSuccess.value = evaluation.value?.courseId
-    ? 'Partagé à votre salle. Les étudiants voient le code sur leur app.'
-    : 'Code d\'accès généré. Partagez-le à vos étudiants.'
 }
 
 function resultRows(): string[][] {
@@ -337,7 +350,7 @@ function exportResultsExcel() {
 
 function exportResultsPdf() {
   if (!evaluation.value) return
-  downloadPdf(`LawApp · ${evaluation.value.title}`, resultRows(), `lawapp-${evaluation.value.code}-resultats.pdf`)
+  downloadPdf(`LawApp50 · ${evaluation.value.title}`, resultRows(), `lawapp-${evaluation.value.code}-resultats.pdf`)
 }
 
 function statusLabel(status: string) {
@@ -473,12 +486,15 @@ watch(
       </div>
 
       <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <RouterLink :to="`/teacher/evaluation/${evaluation.id}/edit`" class="block">
-          <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11">
-            <Edit class="w-4 h-4" />
-            Modifier
-          </AppButton>
-        </RouterLink>
+        <AppButton
+          variant="outline"
+          size="sm"
+          class="w-full sm:w-auto min-h-11"
+          :to="`/teacher/evaluation/${evaluation.id}/edit`"
+        >
+          <Edit class="w-4 h-4" />
+          Modifier
+        </AppButton>
         <AppButton variant="outline" size="sm" class="w-full sm:w-auto min-h-11" @click="toggleStatus">
           <Play v-if="evaluation.status !== 'active'" class="w-4 h-4" />
           <Pause v-else class="w-4 h-4" />
@@ -504,8 +520,8 @@ watch(
       class="mb-8"
       :title="evaluation.courseId ? 'Partager à ma salle' : 'Code d\'accès'"
       :subtitle="evaluation.courseId
-        ? 'Vos étudiants inscrits verront le code sur leur app'
-        : 'Évaluation ouverte - partagez le code à vos étudiants'"
+        ? 'Vos étudiants inscrits verront l’épreuve dans leur espace'
+        : 'Partagez le code ou le lien — les étudiants le saisissent dans leur tableau de bord'"
     >
       <div v-if="evaluation.status !== 'active'" class="text-sm text-ink-muted">
         Activez l'évaluation pour générer le code d'accès.
@@ -515,11 +531,12 @@ watch(
         <p class="text-sm text-ink-muted">
           <template v-if="evaluation.courseId">
             Cliquez pour partager à vos {{ linkedCourse?.studentUserIds.length ?? 0 }} étudiant(s) inscrit(s).
-            Le code apparaîtra sur leur application.
+            Ils la verront dans Espace étudiant → évaluations disponibles.
           </template>
           <template v-else>
-            Générez le code d'accès et communiquez-le à vos étudiants (oral, affichage, messagerie…).
-            Aucune salle de classe requise.
+            Générez le code (renvoyé par l’API à la création), puis communiquez-le ou le lien.
+            Les étudiants le saisissent dans <span class="font-medium text-ink">Espace étudiant</span>
+            (bloc « Accès par code ») ou via le lien <span class="font-mono text-xs">/join/eval/…</span>.
           </template>
         </p>
         <AppButton class="w-full sm:w-auto min-h-11" :disabled="sharing" @click="publishOrShare">
@@ -549,6 +566,9 @@ watch(
                 Copier
               </AppButton>
             </div>
+            <p class="text-xs text-ink-muted mt-3">
+              À donner aux étudiants. Ils le saisissent dans leur espace (champ code) ou ouvrent le lien ci-contre.
+            </p>
           </div>
 
           <div class="p-4 border border-line bg-paper-warm">
@@ -562,6 +582,9 @@ watch(
                 <Copy v-else class="w-4 h-4" />
               </AppButton>
             </div>
+            <p class="text-xs text-ink-muted mt-3">
+              Ouvre la page de rejoindre avec le code prérempli (`/join/eval/…`).
+            </p>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from '@/api/client'
+import { apiGet, apiPost, apiPut } from '@/api/client'
 import { unwrapList, unwrapObject } from '@/utils/apiHelpers'
 import type {
   ApiEvaluation,
@@ -19,10 +19,14 @@ function unwrapEvaluations(data: unknown): ApiEvaluation[] {
   return unwrapList<Record<string, unknown>>(data)
     .map((row) => {
       if (!row || typeof row !== 'object') return null
-      const raw = row.id ?? row.evaluationId
+      const nested =
+        row.evaluation && typeof row.evaluation === 'object'
+          ? (row.evaluation as Record<string, unknown>)
+          : row
+      const raw = nested.id ?? nested.evaluationId ?? row.id ?? row.evaluationId
       const id = typeof raw === 'number' ? raw : Number(raw)
       if (!Number.isFinite(id) || id <= 0) return null
-      return { ...row, id } as ApiEvaluation
+      return { ...row, ...nested, id } as ApiEvaluation
     })
     .filter((e): e is ApiEvaluation => e != null)
 }
@@ -62,15 +66,60 @@ function pickEvaluation(id: number, data: unknown): ApiEvaluation | null {
   return obj && typeof obj.id === 'number' ? obj : null
 }
 
+/** GET /api/v1/public/type-evaluations (ou protected) — catalogue pour le select. */
+export async function listTypeEvaluations(): Promise<
+  import('@/api/types').TypeEvaluationEntity[]
+> {
+  try {
+    const data = await apiGet<unknown>('public/type-evaluations', true)
+    return unwrapTypeEvaluations(data)
+  } catch {
+    const data = await apiGet<unknown>('protected/type-evaluations')
+    return unwrapTypeEvaluations(data)
+  }
+}
+
+function unwrapTypeEvaluations(data: unknown): import('@/api/types').TypeEvaluationEntity[] {
+  const root = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  const raw = root.typeEvaluations ?? root.types ?? data
+  const list = Array.isArray(raw) ? raw : unwrapList(raw)
+  return list.filter(
+    (t): t is import('@/api/types').TypeEvaluationEntity =>
+      !!t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'number',
+  )
+}
+
 /** POST /api/v1/private/evaluations - création (enseignant). */
 export async function createEvaluation(
   payload: EvaluationRequest,
 ): Promise<ApiMessageResponse & { id?: number | string; evaluationId?: number | string }> {
   const body = toBackendEvaluationBody(payload)
   if (import.meta.env.DEV) {
-    console.info('[LawApp] POST private/evaluations FINAL body', JSON.parse(JSON.stringify(body)))
+    console.info('[LawApp50] POST private/evaluations FINAL body', JSON.parse(JSON.stringify(body)))
   }
   return apiPost('private/evaluations', body)
+}
+
+/** PUT /api/v1/private/evaluations/{id} - mise à jour (créateur). */
+export async function updateEvaluation(
+  id: number,
+  payload: Partial<EvaluationRequest> & Record<string, unknown>,
+): Promise<ApiMessageResponse> {
+  return apiPut(`private/evaluations/${id}`, payload)
+}
+
+/**
+ * PUT /api/v1/private/evaluations/{id}/publish
+ * Active l’épreuve côté API (sans cet appel, elle reste souvent invisible / non publiée).
+ */
+export async function publishEvaluation(
+  id: number,
+  payload: Record<string, unknown> = {},
+): Promise<ApiMessageResponse> {
+  if (import.meta.env.DEV) {
+    console.info('[LawApp50] PUT private/evaluations/%s/publish', id, payload)
+  }
+  return apiPut(`private/evaluations/${id}/publish`, payload)
 }
 
 function questionPoint(value: unknown): number {
@@ -159,6 +208,20 @@ function toBackendEvaluationBody(payload: EvaluationRequest): Record<string, unk
   if (option.length) body.option = option
   if (ouverte.length) body.ouverte = ouverte
   if (caseStudy.length) body.caseStudy = caseStudy
+
+  if (payload.typeEvaluationId != null && Number(payload.typeEvaluationId) > 0) {
+    body.typeEvaluationId = Number(payload.typeEvaluationId)
+  }
+  const typeCode =
+    payload.typeEvaluation?.trim() ||
+    payload.typeEvaluationCode?.trim() ||
+    payload.type?.trim()
+  if (typeCode) {
+    body.typeEvaluation = typeCode
+    body.type = typeCode
+    body.typeEvaluationCode = typeCode
+  }
+
   return body
 }
 

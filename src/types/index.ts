@@ -92,6 +92,10 @@ export interface Evaluation {
   title: string
   description: string
   type: EvaluationType
+  /** Libellé API `typeEvaluation.name` si disponible. */
+  typeLabel?: string
+  typeEvaluationId?: number
+  typeEvaluationCode?: string
   status: EvaluationStatus
   durationMinutes: number
   questions: Question[]
@@ -100,7 +104,7 @@ export interface Evaluation {
   createdAt: string
   updatedAt: string
   teacherId: string
-  /** Compte LawApp ayant créé l’épreuve (mode API). */
+  /** Compte LawApp50 ayant créé l’épreuve (mode API). */
   createdByUserId?: string
   teacherName: string
   subject: string
