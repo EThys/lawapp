@@ -42,6 +42,9 @@ async function tryAutoLogin(email: string): Promise<boolean> {
       postAuthHome(result.role, {
         hasTeacherProfile: u?.hasTeacherProfile,
         hasStudentProfile: u?.hasStudentProfile,
+        isPartner: u?.isPartner === true,
+        isAdmin: u?.isAdmin === true,
+        certified: u?.certified === true,
         email: u?.email ?? email,
         pendingRegistrationRole: readPendingRegistrationRole(u?.email ?? email),
       }),

@@ -52,6 +52,9 @@ export function useGoogleOAuthReturn() {
       redirect: result.needsProfile ? null : stored.redirect,
       hasTeacherProfile: u?.hasTeacherProfile,
       hasStudentProfile: u?.hasStudentProfile,
+      isPartner: u?.isPartner === true,
+      isAdmin: u?.isAdmin === true,
+      certified: u?.certified === true,
       email: u?.email,
       pendingRegistrationRole: readPendingRegistrationRole(u?.email),
     })
