@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppButton from '@/components/ui/AppButton.vue'
 import HeroGreenPanel from '@/components/home/HeroGreenPanel.vue'
-import AppDisclosure from '@/components/ui/AppDisclosure.vue'
 
 const AppDecorativeBg = defineAsyncComponent(() => import('@/components/ui/AppDecorativeBg.vue'))
 const HomePricingSection = defineAsyncComponent(
@@ -26,14 +25,21 @@ import {
   UserRound,
   KeyRound,
   ShieldCheck,
+  Timer,
+  Activity,
+  Layers,
+  Plus,
+  Minus,
 } from '@lucide/vue'
 
 const auth = useAuthStore()
 const route = useRoute()
 const whyRef = ref<HTMLElement | null>(null)
+const processRef = ref<HTMLElement | null>(null)
 const pricingMount = ref(route.hash === '#tarifs')
 const pricingAnchor = ref<HTMLElement | null>(null)
 let whyMotion: { revert: () => void } | null = null
+let processMotion: { revert: () => void } | null = null
 let pricingObserver: IntersectionObserver | null = null
 
 async function ensurePricingAndScroll(smooth = true) {
@@ -81,7 +87,7 @@ const homeFooterAccessCta = computed(() => {
 
 const homeFooterLead = computed(() => {
   if (!auth.isAuthenticated) {
-    return 'Inscription gratuite pour concevoir et diffuser vos évaluations. Le module Droit Ludique est ouvert à tous, sans compte.'
+    return "Inscription gratuite pour concevoir et diffuser vos évaluations. Le fil d'actualité est ouvert à tous, sans compte."
   }
   if (auth.hasTeacherQuality && auth.hasStudentQuality) {
     return 'Vos espaces enseignant et étudiant sont actifs. Basculez entre eux depuis votre compte ou ouvrez directement un tableau de bord.'
@@ -92,7 +98,7 @@ const homeFooterLead = computed(() => {
   if (auth.hasTeacherQuality && !auth.hasStudentQuality) {
     return 'Votre espace enseignant est prêt. Vous pouvez activer un profil étudiant pour passer des épreuves avec le même compte.'
   }
-  return 'Finalisez votre profil enseignant ou étudiant pour accéder aux tableaux de bord. Droit Ludique reste ouvert sans compte.'
+  return "Finalisez votre profil enseignant ou étudiant pour accéder aux tableaux de bord. Le fil d'actualité reste ouvert sans compte."
 })
 
 const modules = computed(() => [
@@ -104,17 +110,17 @@ const modules = computed(() => [
     to: auth.isTeacher ? '/teacher' : '/register',
     icon: FileText,
     image: '/home-eval-preview.svg',
-    imageAlt: 'Aperçu de l’interface de création d’évaluation LawApp',
+    imageAlt: 'Aperçu de l’interface de création d’évaluation LawApp50',
   },
   {
     tag: 'Module découverte',
-    title: 'Droit Ludique',
+    title: "Fil d'actualité",
     body: 'Capsules juridiques courtes en fil vertical, avec quiz. Pour étudiants, citoyens et professionnels.',
     cta: 'Explorer le fil',
     to: '/discover',
     icon: Sparkles,
     image: '/home-discover-banner.svg',
-    imageAlt: 'Aperçu du fil Droit Ludique sur mobile',
+    imageAlt: "Aperçu du fil d'actualité sur mobile",
   },
 ])
 
@@ -134,7 +140,7 @@ const capabilities = [
   {
     num: 'III',
     icon: Sparkles,
-    title: 'Droit Ludique',
+    title: "Fil d'actualité",
     body: 'Capsules juridiques courtes, quiz interactifs et défilement vertical. Accessible à tous, du lycéen à l\'avocat.',
   },
   {
@@ -205,11 +211,29 @@ const whyChooseUs = [
   },
 ]
 
-const whyStats: { value: string; label: string; count?: number; suffix?: string }[] = [
-  { value: '< 5 min', label: 'pour publier une épreuve' },
-  { value: '100 %', label: 'des passages sont suivis', count: 100, suffix: ' %' },
-  { value: '4', label: 'types d’épreuves', count: 4, suffix: '' },
-]
+const whyStats = [
+  {
+    value: '5 min',
+    label: 'pour publier une épreuve',
+    count: 5,
+    suffix: ' min',
+    icon: Timer,
+  },
+  {
+    value: '100%',
+    label: 'des passages sont suivis',
+    count: 100,
+    suffix: '%',
+    icon: Activity,
+  },
+  {
+    value: '4',
+    label: 'types d’épreuves',
+    count: 4,
+    suffix: '',
+    icon: Layers,
+  },
+] as const
 
 const pillars = [
   { icon: FileText, label: '4 types d\'évaluation' },
@@ -248,7 +272,7 @@ const faqItems = [
   {
     question: 'Les évaluations en ligne sont-elles adaptées à tous les types de tests ?',
     answer:
-      'Oui, les évaluations en ligne conviennent à différents types de tests, tels que les QCM, les réponses courtes, les dissertations, les évaluations pratiques, et même certains tests créatifs. LawApp permet une personnalisation selon vos besoins spécifiques.',
+      'Oui, les évaluations en ligne conviennent à différents types de tests, tels que les QCM, les réponses courtes, les dissertations, les évaluations pratiques, et même certains tests créatifs. LawApp50 permet une personnalisation selon vos besoins spécifiques.',
   },
   {
     question: 'Les évaluations en ligne sont-elles fiables ?',
@@ -262,6 +286,12 @@ const faqItems = [
   },
 ]
 
+const faqOpenIndex = ref(0)
+
+function toggleFaq(index: number) {
+  faqOpenIndex.value = faqOpenIndex.value === index ? -1 : index
+}
+
 watch(
   () => route.hash,
   (hash) => {
@@ -270,7 +300,10 @@ watch(
 )
 
 onMounted(() => {
-  if (route.hash === '#tarifs') {
+  // Toujours démarrer en haut sauf ancre explicite (#tarifs, #faq…).
+  if (!route.hash) {
+    window.scrollTo(0, 0)
+  } else if (route.hash === '#tarifs') {
     void ensurePricingAndScroll(false)
   }
 
@@ -282,45 +315,159 @@ onMounted(() => {
         pricingObserver?.disconnect()
         pricingObserver = null
       },
-      { rootMargin: '280px 0px' },
+      { rootMargin: '120px 0px' },
     )
     pricingObserver.observe(pricingAnchor.value)
   }
 
-  if (!whyRef.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    whyRef.value?.classList.add('is-playing', 'is-intro', 'is-stats')
+    whyRef.value?.querySelectorAll<HTMLElement>('.home-why__feature').forEach((el) => {
+      el.classList.add('is-inview')
+    })
+    processRef.value?.querySelectorAll<HTMLElement>('.home-flow__step').forEach((el) => {
+      el.style.opacity = '1'
+    })
+    return
+  }
+
+  if (!whyRef.value && !processRef.value) return
 
   void (async () => {
     const root = whyRef.value
     if (!root) return
+    const intro = root.querySelector<HTMLElement>('.home-why__intro')
+    const stats = root.querySelector<HTMLElement>('.home-why__stats')
+    const features = Array.from(root.querySelectorAll<HTMLElement>('.home-why__feature'))
+
     const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
       import('gsap'),
       import('gsap/ScrollTrigger'),
     ])
     gsap.registerPlugin(ScrollTrigger)
-    whyMotion = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: root,
-        start: 'top 80%',
-        once: true,
-        onEnter: () => {
-          root.classList.add('is-playing')
-          root.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
-            const target = Number(el.dataset.count)
-            const suffix = el.dataset.suffix ?? ''
-            const proxy = { n: 0 }
-            gsap.to(proxy, {
-              n: target,
-              duration: 1.1,
-              ease: 'power1.out',
-              snap: { n: 1 },
-              onUpdate: () => {
-                el.textContent = `${Math.round(proxy.n)}${suffix}`
-              },
-            })
-          })
-        },
+
+    const runCounters = () => {
+      root.querySelectorAll<HTMLElement>('[data-count]').forEach((el, index) => {
+        if (el.dataset.counted === '1') return
+        const target = Number(el.dataset.count)
+        if (!Number.isFinite(target)) return
+        const suffix = el.dataset.suffix ?? ''
+        const proxy = { n: 0 }
+        el.dataset.counted = '1'
+        el.classList.add('is-counting')
+        el.textContent = `0${suffix}`
+        gsap.to(proxy, {
+          n: target,
+          duration: target <= 10 ? 4.8 : 6.2,
+          delay: index * 0.55,
+          ease: 'none',
+          onUpdate: () => {
+            el.textContent = `${Math.round(proxy.n)}${suffix}`
+          },
+          onComplete: () => {
+            el.textContent = `${target}${suffix}`
+            el.classList.remove('is-counting')
+            el.classList.add('is-counted')
+          },
+        })
       })
+    }
+
+    whyMotion = gsap.context(() => {
+      if (intro) {
+        ScrollTrigger.create({
+          trigger: intro,
+          start: 'top 82%',
+          once: true,
+          onEnter: () => root.classList.add('is-intro'),
+        })
+      }
+
+      if (stats) {
+        ScrollTrigger.create({
+          trigger: stats,
+          start: 'top 85%',
+          once: true,
+          onEnter: () => {
+            root.classList.add('is-stats')
+            runCounters()
+          },
+        })
+      }
+
+      const board = root.querySelector<HTMLElement>('.home-why__board')
+      if (board && features.length) {
+        // Ordre non séquentiel : 1 → 5 → 2 → 6 → 3 → 4 (index 0-based)
+        const revealOrder = [0, 4, 1, 5, 2, 3]
+          .filter((i) => i < features.length)
+          .concat(
+            features.map((_, i) => i).filter((i) => ![0, 4, 1, 5, 2, 3].includes(i)),
+          )
+
+        ScrollTrigger.create({
+          trigger: board,
+          start: 'top 82%',
+          once: true,
+          onEnter: () => {
+            root.classList.add('is-playing')
+            revealOrder.forEach((featureIndex, orderIndex) => {
+              const feature = features[featureIndex]
+              if (!feature) return
+              gsap.delayedCall(orderIndex * 0.22, () => {
+                feature.classList.add('is-inview')
+              })
+            })
+          },
+        })
+      }
     }, root)
+
+    const processRoot = processRef.value
+    if (processRoot) {
+      const path = processRoot.querySelector<SVGPathElement>('.home-flow__track-path')
+      const steps = Array.from(processRoot.querySelectorAll<HTMLElement>('.home-flow__step'))
+
+      processMotion = gsap.context(() => {
+        if (path) {
+          const length = path.getTotalLength()
+          gsap.set(path, {
+            strokeDasharray: length,
+            strokeDashoffset: length,
+            opacity: 1,
+          })
+        }
+        gsap.set(steps, { opacity: 0, y: 32 })
+
+        ScrollTrigger.create({
+          trigger: processRoot,
+          start: 'top 78%',
+          once: true,
+          onEnter: () => {
+            processRoot.classList.add('is-drawing')
+            const tl = gsap.timeline({ defaults: { ease: 'power2.out' } })
+            if (path) {
+              tl.to(path, {
+                strokeDashoffset: 0,
+                duration: 1.75,
+                ease: 'power2.inOut',
+              })
+            }
+            steps.forEach((step, index) => {
+              tl.to(
+                step,
+                {
+                  opacity: 1,
+                  y: 0,
+                  duration: 0.75,
+                  onStart: () => step.classList.add('is-hung'),
+                },
+                index === 0 ? '+=0.18' : '+=0.38',
+              )
+            })
+          },
+        })
+      }, processRoot)
+    }
   })()
 })
 
@@ -328,6 +475,7 @@ onUnmounted(() => {
   pricingObserver?.disconnect()
   pricingObserver = null
   whyMotion?.revert()
+  processMotion?.revert()
 })
 </script>
 
@@ -427,64 +575,71 @@ onUnmounted(() => {
         <div class="home-why__intro">
           <div class="home-why__copy">
             <p class="home-kicker home-why__kicker">Pourquoi nous choisir</p>
-            <span class="home-why__rule" aria-hidden="true" />
-            <h2 class="home-section-title">
+            <h2 class="home-section-title home-why__title">
               Tout pour évaluer, dans un seul outil
             </h2>
             <p class="home-why__lead">
               Vous créez l’épreuve. L’étudiant la passe en ligne. Vous lisez les notes.
+            </p>
+            <p class="home-why__sub">
               Pas besoin d’installer quoi que ce soit.
             </p>
-            <AppButton
-              v-if="!auth.isAuthenticated"
-              to="/register"
-              size="lg"
-              class="home-why__cta hover-lift group inline-flex mt-8"
-            >
-              Commencer gratuitement
-              <ArrowRight class="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
-            </AppButton>
-            <AppButton
-              v-else-if="auth.isTeacher"
-              to="/teacher"
-              size="lg"
-              class="home-why__cta hover-lift group inline-flex mt-8"
-            >
-              Ouvrir mon espace
-              <ArrowRight class="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
-            </AppButton>
+            <div class="home-why__actions">
+              <AppButton
+                v-if="!auth.isAuthenticated"
+                to="/register"
+                size="lg"
+                class="home-why__cta hover-lift group inline-flex"
+              >
+                Commencer gratuitement
+                <ArrowRight class="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
+              </AppButton>
+              <AppButton
+                v-else-if="auth.isTeacher"
+                to="/teacher"
+                size="lg"
+                class="home-why__cta hover-lift group inline-flex"
+              >
+                Ouvrir mon espace
+                <ArrowRight class="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
+              </AppButton>
+            </div>
           </div>
 
-          <ul class="home-why__stats">
-            <li v-for="stat in whyStats" :key="stat.label" class="home-why__stat">
-              <span class="home-why__stat-value">
-                <span
-                  v-if="stat.count != null"
-                  class="home-why__count"
-                  :data-count="stat.count"
-                  :data-suffix="stat.suffix"
-                >{{ stat.value }}</span>
-                <template v-else>{{ stat.value }}</template>
+        </div>
+
+        <ul class="home-why__stats" aria-label="Chiffres clés">
+          <li v-for="stat in whyStats" :key="stat.label" class="home-why__stat">
+            <span class="home-why__stat-icon" aria-hidden="true">
+              <component :is="stat.icon" class="home-why__stat-svg" stroke-width="1.5" />
+            </span>
+            <span class="home-why__stat-value">
+              <span
+                class="home-why__count"
+                :data-count="stat.count"
+                :data-suffix="stat.suffix"
+              >0{{ stat.suffix }}</span>
+            </span>
+            <span class="home-why__stat-label">{{ stat.label }}</span>
+          </li>
+        </ul>
+
+        <div class="home-why__board">
+          <ul class="home-why__grid">
+            <li
+              v-for="item in whyChooseUs"
+              :key="item.title"
+              class="home-why__feature"
+              :class="`home-why__feature--${item.fx}`"
+            >
+              <span class="home-why__feature-icon" aria-hidden="true">
+                <component :is="item.icon" class="home-why__feature-svg" stroke-width="1.5" />
               </span>
-              <span class="home-why__stat-label">{{ stat.label }}</span>
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.body }}</p>
             </li>
           </ul>
         </div>
-
-        <ul class="home-why__grid">
-          <li
-            v-for="item in whyChooseUs"
-            :key="item.title"
-            class="home-why__card"
-            :class="`home-why__card--${item.fx}`"
-          >
-            <span class="home-why__card-icon" aria-hidden="true">
-              <component :is="item.icon" class="w-5 h-5" />
-            </span>
-            <h3 class="home-why__card-title">{{ item.title }}</h3>
-            <p class="home-why__card-body">{{ item.body }}</p>
-          </li>
-        </ul>
       </div>
     </section>
 
@@ -575,23 +730,36 @@ onUnmounted(() => {
           </p>
         </div>
 
-        <ol class="home-flow">
-          <li
-            v-for="(step, i) in processSteps"
-            :key="step.n"
-            v-reveal="{ delay: 70 + i * 90 }"
-            class="home-flow__step"
-          >
-            <span class="home-flow__mark">{{ step.n }}</span>
-            <article class="home-flow__card">
-              <span class="home-flow__icon">
-                <component :is="step.icon" class="w-5 h-5" />
-              </span>
-              <h3 class="font-display text-lg text-ink">{{ step.title }}</h3>
-              <p class="text-sm text-ink-muted leading-relaxed mt-2">{{ step.body }}</p>
-            </article>
-          </li>
-        </ol>
+        <div ref="processRef" class="home-flow">
+          <svg class="home-flow__track" viewBox="0 0 1000 340" preserveAspectRatio="none" aria-hidden="true">
+            <path
+              class="home-flow__track-path"
+              d="M110 70 C 260 70, 300 250, 500 250 S 740 90, 890 90"
+            />
+          </svg>
+
+          <ol class="home-flow__list" aria-label="Processus en trois étapes">
+            <li
+              v-for="(step, i) in processSteps"
+              :key="step.n"
+              class="home-flow__step"
+              :class="`home-flow__step--${i + 1}`"
+            >
+              <div class="home-flow__peg">
+                <span class="home-flow__mark">{{ step.n }}</span>
+                <span class="home-flow__stem" aria-hidden="true" />
+                <span class="home-flow__clip" aria-hidden="true" />
+              </div>
+              <article class="home-flow__card">
+                <span class="home-flow__icon" aria-hidden="true">
+                  <component :is="step.icon" class="home-flow__svg" stroke-width="1.5" />
+                </span>
+                <h3>{{ step.title }}</h3>
+                <p>{{ step.body }}</p>
+              </article>
+            </li>
+          </ol>
+        </div>
       </div>
     </section>
 
@@ -648,29 +816,61 @@ onUnmounted(() => {
     </section>
 
     <section id="faq" class="home-faq scroll-mt-20">
-      <div class="home-faq__glow" aria-hidden="true" />
+      <div class="home-faq__grid" aria-hidden="true" />
       <div class="home-shell home-faq__inner">
-        <header v-reveal class="home-faq__header">
-          <h2 class="home-section-title home-faq__title">
-            Questions fréquemment posées
-          </h2>
-          <p class="home-faq__lead">
-            Tout ce qu’il faut savoir avant de lancer vos premières épreuves en ligne avec LawApp.
-          </p>
-        </header>
-
-        <div v-reveal="{ delay: 80 }" class="home-faq__panel">
-          <AppDisclosure
-            v-for="(item, i) in faqItems"
-            :key="item.question"
-            :title="item.question"
-            :default-open="i === 0"
-            class="home-faq__item"
-          >
-            <p class="home-faq__answer">
-              {{ item.answer }}
+        <div class="home-faq__layout">
+          <header v-reveal class="home-faq__mast">
+            <p class="home-faq__index">
+              <span>01</span>
+              <span aria-hidden="true">—</span>
+              <span>{{ String(faqItems.length).padStart(2, '0') }}</span>
             </p>
-          </AppDisclosure>
+            <h2 class="home-faq__title">
+              <span class="home-faq__title-mark">FAQ</span>
+              <span class="home-faq__title-rest">Questions fréquemment posées</span>
+            </h2>
+            <p class="home-faq__lead">
+              Tout ce qu’il faut savoir avant de lancer vos premières épreuves en ligne avec LawApp50.
+            </p>
+            <p class="home-faq__hint" aria-hidden="true">Ouvrez une question</p>
+          </header>
+
+          <ul v-reveal="{ delay: 90 }" class="home-faq__list" role="list">
+            <li
+              v-for="(item, i) in faqItems"
+              :key="item.question"
+              class="home-faq__item"
+              :class="{ 'is-open': faqOpenIndex === i }"
+            >
+              <button
+                type="button"
+                class="home-faq__trigger"
+                :aria-expanded="faqOpenIndex === i"
+                :aria-controls="`faq-panel-${i}`"
+                :id="`faq-trigger-${i}`"
+                @click="toggleFaq(i)"
+              >
+                <span class="home-faq__num" aria-hidden="true">
+                  {{ String(i + 1).padStart(2, '0') }}
+                </span>
+                <span class="home-faq__q">{{ item.question }}</span>
+                <span class="home-faq__toggle" aria-hidden="true">
+                  <Minus v-if="faqOpenIndex === i" class="home-faq__toggle-icon" stroke-width="2.25" />
+                  <Plus v-else class="home-faq__toggle-icon" stroke-width="2.25" />
+                </span>
+              </button>
+              <div
+                :id="`faq-panel-${i}`"
+                class="home-faq__panel"
+                role="region"
+                :aria-labelledby="`faq-trigger-${i}`"
+              >
+                <div class="home-faq__panel-inner">
+                  <p class="home-faq__answer">{{ item.answer }}</p>
+                </div>
+              </div>
+            </li>
+          </ul>
         </div>
       </div>
     </section>
@@ -692,7 +892,7 @@ onUnmounted(() => {
             to="/discover"
             class="group !bg-accent !text-white hover:!bg-accent-hover w-full sm:w-auto hover-lift"
           >
-            Droit Ludique
+            Fil d'actualité
             <Sparkles class="w-4 h-4 transition-transform duration-300 group-hover:rotate-12" />
           </AppButton>
           <AppButton
@@ -1153,62 +1353,162 @@ onUnmounted(() => {
 
 .home-flow {
   position: relative;
-  display: grid;
-  gap: 1.35rem;
+  margin: 0 auto;
+  max-width: 64rem;
+}
+
+.home-flow__track {
+  display: none;
+}
+
+.home-flow__list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.home-flow::before {
-  content: '';
-  position: absolute;
-  left: 1.25rem;
-  top: 1.3rem;
-  bottom: 2rem;
-  width: 2px;
-  background: rgb(13 71 161 / 0.16);
 }
 
 .home-flow__step {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  padding-left: 3.6rem;
+  align-items: flex-start;
+  gap: 0;
+  padding-left: 0.25rem;
+  opacity: 0;
+}
+
+.home-flow__peg {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.75rem;
+  margin-left: 0.15rem;
 }
 
 .home-flow__mark {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 1;
+  position: relative;
+  z-index: 2;
   display: grid;
   place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
+  width: 2.55rem;
+  height: 2.55rem;
   border-radius: 999px;
   background: var(--color-brand);
-  color: white;
+  color: #fff;
+  font-family: var(--font-display);
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 750;
   letter-spacing: 0.04em;
-  box-shadow: 0 8px 18px rgb(13 71 161 / 0.24);
+  box-shadow:
+    0 0 0 5px #fff,
+    0 0 0 7px rgb(13 71 161 / 0.16),
+    0 10px 20px rgb(13 71 161 / 0.2);
+}
+
+.home-flow__stem {
+  display: block;
+  width: 2px;
+  height: 1.15rem;
+  background: linear-gradient(
+    180deg,
+    var(--color-brand) 0%,
+    rgb(13 71 161 / 0.45) 100%
+  );
+}
+
+.home-flow__clip {
+  width: 0.85rem;
+  height: 0.55rem;
+  margin-top: -1px;
+  border: 2px solid var(--color-brand);
+  border-bottom: 0;
+  border-radius: 0.45rem 0.45rem 0 0;
+  background: #fff;
+  box-shadow: 0 -1px 0 rgb(13 71 161 / 0.12);
 }
 
 .home-flow__card {
-  height: 100%;
-  padding: 1.25rem 1.2rem 1.35rem;
-  border: 1px solid rgb(13 71 161 / 0.08);
-  border-radius: 0.85rem;
-  background: white;
-  box-shadow: 0 16px 36px rgb(13 71 161 / 0.07);
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin-top: -2px;
+  padding: 1.35rem 1.3rem 1.4rem;
+  border: 1px solid rgb(13 71 161 / 0.12);
+  border-radius: 1rem;
+  background:
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow:
+    0 16px 32px rgb(15 23 42 / 0.07),
+    0 1px 0 rgb(255 255 255 / 0.9) inset;
+  transform: rotate(-2.2deg);
+  transform-origin: 20% top;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+
+.home-flow__card::before {
+  content: '';
+  position: absolute;
+  top: -0.45rem;
+  left: 1rem;
+  width: 1.5rem;
+  height: 0.7rem;
+  border: 1.5px solid rgb(13 71 161 / 0.2);
+  border-bottom: 0;
+  border-radius: 0.45rem 0.45rem 0 0;
+  background: linear-gradient(180deg, #fff 40%, #eef4fb 100%);
+}
+
+.home-flow__card::after {
+  content: '';
+  position: absolute;
+  inset: 0.55rem;
+  border-radius: 0.7rem;
+  border: 1px dashed rgb(13 71 161 / 0.1);
+  pointer-events: none;
+}
+
+.home-flow__step--1 .home-flow__card {
+  transform: rotate(-2.6deg);
+}
+
+.home-flow__step--2 .home-flow__card {
+  transform: rotate(2.4deg);
+  transform-origin: 50% top;
+}
+
+.home-flow__step--3 .home-flow__card {
+  transform: rotate(-1.8deg);
+  transform-origin: 70% top;
 }
 
 .home-flow__card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 22px 42px rgb(13 71 161 / 0.14);
+  transform: rotate(1.8deg) translateY(4px);
+  border-color: rgb(13 71 161 / 0.28);
+  box-shadow:
+    0 24px 44px rgb(13 71 161 / 0.14),
+    0 1px 0 rgb(255 255 255 / 0.95) inset;
+}
+
+.home-flow__step--1 .home-flow__card:hover {
+  transform: rotate(2deg) translateY(5px) scale(1.01);
+}
+
+.home-flow__step--2 .home-flow__card:hover {
+  transform: rotate(-2.2deg) translateY(5px) scale(1.01);
+}
+
+.home-flow__step--3 .home-flow__card:hover {
+  transform: rotate(2.4deg) translateY(5px) scale(1.01);
 }
 
 .home-flow__icon {
@@ -1217,40 +1517,130 @@ onUnmounted(() => {
   width: 2.45rem;
   height: 2.45rem;
   margin-bottom: 0.9rem;
-  border-radius: 0.7rem;
+  border-radius: 0.75rem;
   background: rgb(13 71 161 / 0.08);
   color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px rgb(13 71 161 / 0.06);
+}
+
+.home-flow__svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.home-flow__card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+.home-flow__card p {
+  margin: 0.55rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-ink-muted);
 }
 
 @media (min-width: 900px) {
   .home-flow {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.75rem;
+    min-height: 27rem;
+    padding: 0.35rem 0 1rem;
   }
 
-  .home-flow::before {
-    top: 1.3rem;
-    bottom: auto;
-    left: calc(100% / 6);
-    right: calc(100% / 6);
-    width: auto;
-    height: 2px;
+  .home-flow__track {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: 14.5rem;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .home-flow__track-path {
+    fill: none;
+    stroke: var(--color-brand);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-opacity: 0.38;
+  }
+
+  .home-flow__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 1.75rem;
+    align-items: start;
+    min-height: 25rem;
   }
 
   .home-flow__step {
     align-items: center;
-    padding-left: 0;
+    padding: 0;
+  }
+
+  .home-flow__peg {
+    margin-left: 0;
+  }
+
+  .home-flow__step--1 {
+    margin-top: 0.2rem;
+  }
+
+  .home-flow__step--2 {
+    margin-top: 10.25rem;
+  }
+
+  .home-flow__step--3 {
+    margin-top: 1.5rem;
   }
 
   .home-flow__mark {
-    position: relative;
-    left: auto;
-    top: auto;
-    margin-bottom: 1.15rem;
+    width: 2.85rem;
+    height: 2.85rem;
+    font-size: 0.82rem;
   }
 
-  .home-flow__card {
-    width: 100%;
+  .home-flow__stem {
+    height: 1.35rem;
+  }
+
+  .home-flow__card::before {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .home-flow__step--1 .home-flow__card {
+    transform: rotate(-3deg);
+  }
+
+  .home-flow__step--2 .home-flow__card {
+    transform: rotate(2.8deg);
+  }
+
+  .home-flow__step--3 .home-flow__card {
+    transform: rotate(-2.2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-flow__step {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .home-flow__card,
+  .home-flow__step--1 .home-flow__card,
+  .home-flow__step--2 .home-flow__card,
+  .home-flow__step--3 .home-flow__card,
+  .home-flow__card:hover,
+  .home-flow__step--1 .home-flow__card:hover,
+  .home-flow__step--2 .home-flow__card:hover,
+  .home-flow__step--3 .home-flow__card:hover {
+    transform: none;
   }
 }
 
@@ -1503,319 +1893,390 @@ onUnmounted(() => {
   color: var(--color-brand-dark);
 }
 
-.home-why .home-section-title {
+.home-why .home-section-title,
+.home-why__title {
   text-transform: none;
-  letter-spacing: -0.03em;
-  font-size: clamp(1.9rem, 3vw, 2.7rem);
-  max-width: 16ch;
+  letter-spacing: -0.035em;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.4vw, 2.65rem);
+  max-width: 14ch;
+  line-height: 1.12;
 }
 
 .home-why__kicker {
-  margin-bottom: 0.7rem;
-}
-
-.home-why__rule {
-  display: block;
-  width: 4.25rem;
-  height: 3px;
-  margin: 0 0 1rem;
-  border-radius: 999px;
-  background: var(--color-brand);
-  transform-origin: left center;
+  margin-bottom: 0.85rem;
 }
 
 .home-why__lead {
-  max-width: 36rem;
-  margin: 1rem 0 0;
-  font-size: 1.05rem;
-  line-height: 1.7;
+  max-width: 32rem;
+  margin: 1.1rem 0 0;
+  font-size: clamp(1.05rem, 1.5vw, 1.2rem);
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--color-ink);
+}
+
+.home-why__sub {
+  max-width: 32rem;
+  margin: 0.55rem 0 0;
+  font-size: 0.975rem;
+  line-height: 1.55;
   color: var(--color-ink-muted);
+}
+
+.home-why__actions {
+  margin-top: 1.6rem;
+}
+
+.home-why__cta {
+  min-height: 3rem;
+  padding-inline: 1.25rem;
 }
 
 .home-why {
   background: transparent;
-  padding: 4rem 0 4.25rem;
+  padding: 3.5rem 0 4rem;
 }
 
 @media (min-width: 1024px) {
   .home-why {
-    padding: 5.75rem 0 6.25rem;
+    padding: 5rem 0 5.5rem;
   }
 }
 
 .home-why__inner {
   display: flex;
   flex-direction: column;
-  gap: 2.5rem;
+  gap: 2.25rem;
 }
 
 @media (min-width: 1024px) {
   .home-why__inner {
-    gap: 3rem;
+    gap: 2.75rem;
   }
 }
 
 .home-why__intro {
-  display: grid;
-  gap: 2rem;
-  align-items: end;
-}
-
-@media (min-width: 1024px) {
-  .home-why__intro {
-    grid-template-columns: 1fr auto;
-    gap: 3rem;
-  }
+  display: block;
+  max-width: 40rem;
 }
 
 .home-why__stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: 1fr;
+  gap: 0;
   margin: 0;
-  padding: 0;
+  padding: 0.25rem 0;
   list-style: none;
+  border-top: 1px solid rgb(15 23 42 / 0.1);
+  border-bottom: 1px solid rgb(15 23 42 / 0.1);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 720px) {
   .home-why__stats {
-    gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 .home-why__stat {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 0.2rem;
-  min-height: 5.4rem;
-  padding: 1rem 1.05rem;
-  border-radius: 0.85rem;
-  background: white;
-  box-shadow: 0 14px 32px rgb(13 71 161 / 0.08);
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 1.35rem 0;
+  border-bottom: 1px solid rgb(15 23 42 / 0.08);
+  background: transparent;
 }
 
 .home-why__stat:last-child {
-  background: var(--color-brand);
+  border-bottom: 0;
 }
 
-.home-why__stat:last-child .home-why__stat-value,
-.home-why__stat:last-child .home-why__stat-label {
-  color: white;
+@media (min-width: 720px) {
+  .home-why__stat {
+    padding: 1.5rem 1.5rem 1.5rem 0;
+    border-bottom: 0;
+    border-right: 1px solid rgb(15 23 42 / 0.1);
+  }
+
+  .home-why__stat:last-child {
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  .home-why__stat:not(:first-child) {
+    padding-left: 1.5rem;
+  }
 }
 
-.home-why__stat-value {
-  font-size: 1.35rem;
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--color-brand-dark);
-  letter-spacing: -0.03em;
+.home-why__stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  color: var(--color-brand);
+  background: rgb(13 71 161 / 0.08);
+}
+
+.home-why__stat-svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.home-why__stat-value,
+.home-why__stat-value .home-why__count {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 3.2vw, 2.85rem);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-why__count {
+  display: inline-block;
+  transform-origin: left center;
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+
+.home-why__count.is-counting {
+  transform: translateY(-2px) scale(1.04);
+  filter: blur(0.35px);
+}
+
+.home-why__count.is-counted {
+  animation: why-count-settle 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes why-count-settle {
+  0% { transform: scale(1.06); }
+  55% { transform: scale(0.985); }
+  100% { transform: scale(1); }
 }
 
 .home-why__stat-label {
-  font-size: 0.82rem;
-  line-height: 1.35;
+  display: block;
+  max-width: 18ch;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.45;
   color: var(--color-ink-muted);
+}
+
+.home-why__board {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 1.15rem;
+  padding: 0;
+  overflow: visible;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.04);
+  isolation: isolate;
 }
 
 .home-why__grid {
   display: grid;
-  gap: 1rem;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .home-why__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1100px) {
   .home-why__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-.home-why__card {
-  position: relative;
+.home-why__feature {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  padding: 1.35rem 1.25rem 1.4rem;
-  border-radius: 0.85rem;
-  background: white;
-  box-shadow: 0 16px 40px rgb(13 71 161 / 0.08);
-  overflow: hidden;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1.45rem 1.25rem;
+  border-bottom: 1px solid var(--color-line);
+  background: #fff;
+  opacity: 0;
+  transform-style: preserve-3d;
+  transform-origin: center center;
   transition:
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.45s ease,
-    background 0.45s ease;
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s ease,
+    background 0.35s ease,
+    z-index 0s;
+  will-change: transform;
 }
 
-.home-why__card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, transparent 28%, rgb(255 255 255 / 0.85) 48%, transparent 68%);
-  transform: translateX(-130%);
-  pointer-events: none;
+@media (min-width: 768px) {
+  .home-why__feature {
+    padding: 1.6rem 1.45rem;
+    border-right: 1px solid var(--color-line);
+  }
+
+  .home-why__feature:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .home-why__feature:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
 }
 
-.home-why__card::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--color-brand), var(--color-accent));
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+@media (min-width: 1100px) {
+  .home-why__feature {
+    border-right: 1px solid var(--color-line);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .home-why__feature:nth-child(2n) {
+    border-right: 1px solid var(--color-line);
+  }
+
+  .home-why__feature:nth-child(3n) {
+    border-right: 0;
+  }
+
+  .home-why__feature:nth-last-child(-n + 2) {
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .home-why__feature:nth-last-child(-n + 3) {
+    border-bottom: 0;
+  }
 }
 
-.home-why__card:hover {
-  transform: translateY(-14px) scale(1.025);
-  background: linear-gradient(180deg, white 0%, #f3f8ff 100%);
-  box-shadow:
-    0 28px 50px rgb(13 71 161 / 0.16),
-    0 0 0 1px rgb(25 118 210 / 0.18);
+.home-why__feature:last-child {
+  border-bottom: 0;
 }
 
-.home-why__card:hover::before {
-  animation: why-shine 0.75s ease;
-}
-
-.home-why__card:hover::after {
-  transform: scaleX(1);
-}
-
-.home-why__card-icon {
-  position: relative;
+.home-why__feature-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 0.65rem;
+  border-radius: 0.7rem;
+  color: var(--color-brand);
   background: var(--color-accent-light);
-  color: var(--color-brand);
-  border: 1px solid color-mix(in srgb, var(--color-accent) 18%, var(--color-line));
-  transition:
-    background 0.35s ease,
-    color 0.35s ease,
-    box-shadow 0.35s ease;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.35s ease;
 }
 
-.home-why__card:hover .home-why__card-icon {
-  background: var(--color-brand);
-  color: white;
-  border-color: transparent;
-  box-shadow: 0 10px 24px rgb(13 71 161 / 0.28);
+.home-why__feature-svg {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
-.home-why__card:hover .home-why__card-title {
-  color: var(--color-brand);
+.home-why__feature h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--color-ink);
 }
 
-.home-why__card--shield:hover .home-why__card-icon {
-  animation: why-shield 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+.home-why__feature p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-ink-muted);
+  max-width: 34ch;
 }
 
-.home-why__card--shield:hover .home-why__card-icon::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: inherit;
-  border: 2px solid var(--color-accent);
-  animation: why-ring 0.8s ease;
+.home-why__feature.is-inview:hover {
+  z-index: 3;
+  background: #fff;
+  transform: translateY(-10px) scale(1.035) rotateX(2deg);
+  box-shadow:
+    0 22px 40px rgb(15 23 42 / 0.12),
+    0 8px 16px rgb(13 71 161 / 0.08),
+    0 0 0 1px rgb(13 71 161 / 0.1);
 }
 
-.home-why__card--zap:hover .home-why__card-icon {
+.home-why__feature.is-inview:hover .home-why__feature-icon {
+  transform: scale(1.08) translateZ(12px);
+  background: rgb(13 71 161 / 0.12);
+  box-shadow: 0 8px 18px rgb(13 71 161 / 0.16);
+}
+
+.home-why__feature.is-inview:hover h3 {
+  color: var(--color-brand-dark);
+}
+
+.home-why__feature--shield:hover .home-why__feature-icon {
+  animation: why-shield 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-why__feature--zap:hover .home-why__feature-icon {
   animation: why-zap 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.home-why__card--zap:hover {
-  background: linear-gradient(100deg, white 0%, #e8f2ff 42%, white 100%);
-}
-
-.home-why__card--chart:hover .home-why__card-icon svg {
+.home-why__feature--chart:hover .home-why__feature-svg {
   transform-origin: bottom center;
   animation: why-chart 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.home-why__card--users:hover .home-why__card-icon {
-  animation: why-users 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+.home-why__feature--users:hover .home-why__feature-icon {
+  animation: why-users 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.home-why__card--file:hover .home-why__card-icon {
-  perspective: 400px;
-  animation: why-file 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+.home-why__feature--file:hover .home-why__feature-icon {
+  animation: why-file 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.home-why__card--check:hover .home-why__card-icon {
+.home-why__feature--check:hover .home-why__feature-icon {
   animation: why-check 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.home-why__card--check:hover .home-why__card-icon::after {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 999px;
-  border: 2px solid var(--color-brand);
-  animation: why-ring 0.7s ease;
-}
-
-@keyframes why-shine {
-  from { transform: translateX(-130%); }
-  to { transform: translateX(130%); }
-}
-
-@keyframes why-ring {
-  from { transform: scale(0.7); opacity: 0.9; }
-  to { transform: scale(1.7); opacity: 0; }
 }
 
 @keyframes why-shield {
   0% { transform: scale(1) rotate(0); }
-  35% { transform: scale(1.28) rotate(-14deg); }
-  65% { transform: scale(0.94) rotate(8deg); }
-  100% { transform: scale(1.08) rotate(0); }
+  35% { transform: scale(1.18) rotate(-10deg); }
+  65% { transform: scale(0.96) rotate(6deg); }
+  100% { transform: scale(1.04) rotate(0); }
 }
 
 @keyframes why-zap {
   0% { transform: translateX(0) rotate(0); }
-  25% { transform: translateX(-8px) rotate(-16deg) scale(1.2); }
-  55% { transform: translateX(10px) rotate(12deg) scale(1.16); }
-  100% { transform: translateX(0) rotate(0) scale(1.06); }
+  25% { transform: translateX(-5px) rotate(-10deg) scale(1.08); }
+  55% { transform: translateX(6px) rotate(8deg) scale(1.06); }
+  100% { transform: translateX(0) rotate(0) scale(1.04); }
 }
 
 @keyframes why-chart {
-  0% { transform: scaleY(0.25); }
-  65% { transform: scaleY(1.25); }
+  0% { transform: scaleY(0.35); }
+  65% { transform: scaleY(1.15); }
   100% { transform: scaleY(1); }
 }
 
 @keyframes why-users {
   0% { transform: translateX(0) scale(1); }
-  35% { transform: translateX(-8px) scale(1.18); }
-  70% { transform: translateX(8px) scale(1.18); }
-  100% { transform: translateX(0) scale(1.06); }
+  35% { transform: translateX(-5px) scale(1.08); }
+  70% { transform: translateX(5px) scale(1.08); }
+  100% { transform: translateX(0) scale(1.04); }
 }
 
 @keyframes why-file {
-  0% { transform: rotateY(0) scale(1); }
-  50% { transform: rotateY(180deg) scale(1.18); }
-  100% { transform: rotateY(360deg) scale(1.06); }
+  0% { transform: rotate(0) scale(1); }
+  50% { transform: rotate(-8deg) scale(1.08); }
+  100% { transform: rotate(0) scale(1.04); }
 }
 
 @keyframes why-check {
-  0% { transform: scale(0.35) rotate(-18deg); }
-  55% { transform: scale(1.35) rotate(8deg); }
-  100% { transform: scale(1.08) rotate(0); }
+  0% { transform: scale(0.75); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1.04); }
 }
 
 @keyframes why-rise {
@@ -1833,80 +2294,91 @@ onUnmounted(() => {
   to { transform: scaleX(1); }
 }
 
-.home-why.is-playing .home-why__kicker,
-.home-why.is-playing .home-section-title,
-.home-why.is-playing .home-why__lead,
-.home-why.is-playing .home-why__cta {
+.home-why.is-intro .home-why__kicker,
+.home-why.is-intro .home-section-title,
+.home-why.is-intro .home-why__lead,
+.home-why.is-intro .home-why__sub,
+.home-why.is-intro .home-why__actions {
   animation: why-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-.home-why.is-playing .home-section-title { animation-delay: 0.08s; }
-.home-why.is-playing .home-why__lead { animation-delay: 0.16s; }
-.home-why.is-playing .home-why__cta { animation-delay: 0.24s; }
+.home-why.is-intro .home-section-title { animation-delay: 0.08s; }
+.home-why.is-intro .home-why__lead { animation-delay: 0.14s; }
+.home-why.is-intro .home-why__sub { animation-delay: 0.2s; }
+.home-why.is-intro .home-why__actions { animation-delay: 0.28s; }
 
-.home-why.is-playing .home-why__rule {
-  animation: why-draw 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.12s backwards;
+.home-why.is-stats .home-why__stat {
+  animation: why-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-.home-why.is-playing .home-why__stat {
-  animation: why-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+.home-why.is-stats .home-why__stat:nth-child(2) { animation-delay: 0.1s; }
+.home-why.is-stats .home-why__stat:nth-child(3) { animation-delay: 0.2s; }
+
+.home-why__feature.is-inview {
+  animation: why-feature-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.home-why.is-playing .home-why__stat:nth-child(2) { animation-delay: 0.1s; }
-.home-why.is-playing .home-why__stat:nth-child(3) { animation-delay: 0.2s; }
-
-.home-why.is-playing .home-why__card {
-  animation: why-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.home-why.is-playing .home-why__card:nth-child(2) { animation-delay: 0.08s; }
-.home-why.is-playing .home-why__card:nth-child(3) { animation-delay: 0.16s; }
-.home-why.is-playing .home-why__card:nth-child(4) { animation-delay: 0.24s; }
-.home-why.is-playing .home-why__card:nth-child(5) { animation-delay: 0.32s; }
-.home-why.is-playing .home-why__card:nth-child(6) { animation-delay: 0.4s; }
-
-.home-why__card-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--color-brand-dark);
-}
-
-.home-why__card-body {
-  margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.65;
-  color: var(--color-ink-muted);
+@keyframes why-feature-in {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-why__card:hover {
+  .home-why__feature {
+    opacity: 1;
+  }
+
+  .home-why__feature.is-inview {
+    animation: none;
+  }
+
+  .home-why__feature.is-inview:hover {
     transform: none;
+    box-shadow: none;
+  }
+
+  .home-why__feature.is-inview:hover .home-why__feature-icon {
+    transform: none;
+    animation: none;
+    box-shadow: none;
+  }
+
+  .home-why__count.is-counting,
+  .home-why__count.is-counted {
+    transform: none;
+    filter: none;
+    animation: none;
   }
 }
 
 .home-faq {
   position: relative;
-  padding: 3.25rem 0 3.75rem;
-  background: white;
+  padding: 3.5rem 0 4rem;
+  background: #fff;
+  color: var(--color-brand-dark);
   overflow: hidden;
 }
 
 @media (min-width: 1024px) {
   .home-faq {
-    padding: 5.5rem 0 6rem;
+    padding: 5.75rem 0 6.25rem;
   }
 }
 
-.home-faq__glow {
+.home-faq__grid {
   position: absolute;
-  top: -20%;
-  left: 50%;
-  width: min(42rem, 90vw);
-  height: 20rem;
-  transform: translateX(-50%);
-  background: radial-gradient(ellipse, rgb(25 118 210 / 0.12) 0%, transparent 70%);
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(13 71 161 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(13 71 161 / 0.06) 1px, transparent 1px);
+  background-size: 4.5rem 4.5rem;
+  mask-image: radial-gradient(ellipse 70% 60% at 30% 20%, #000 20%, transparent 75%);
   pointer-events: none;
 }
 
@@ -1915,43 +2387,251 @@ onUnmounted(() => {
   z-index: 1;
 }
 
-.home-faq__header {
-  max-width: 40rem;
-  margin: 0 auto 1.75rem;
-  text-align: center;
+.home-faq__layout {
+  display: grid;
+  gap: 2.25rem;
 }
 
 @media (min-width: 1024px) {
-  .home-faq__header {
-    margin-bottom: 3rem;
+  .home-faq__layout {
+    grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+    gap: 4rem 5rem;
+    align-items: start;
   }
 }
 
+.home-faq__mast {
+  max-width: 22rem;
+}
+
+@media (min-width: 1024px) {
+  .home-faq__mast {
+    position: sticky;
+    top: 7.5rem;
+  }
+}
+
+.home-faq__index {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1.1rem;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-brand-dark) 45%, transparent);
+}
+
 .home-faq__title {
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.home-faq__title-mark {
+  font-family: var(--font-display);
+  font-size: clamp(3.75rem, 10vw, 6.5rem);
+  font-weight: 800;
+  line-height: 0.85;
+  letter-spacing: -0.06em;
+  color: var(--color-brand);
+}
+
+.home-faq__title-rest {
+  max-width: 14ch;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
   color: var(--color-brand-dark);
-  text-align: center;
 }
 
 .home-faq__lead {
-  margin: 1rem auto 0;
-  max-width: 36rem;
+  margin: 1.15rem 0 0;
+  max-width: 28rem;
   font-size: 0.9375rem;
-  line-height: 1.7;
+  line-height: 1.65;
   color: var(--color-ink-muted);
-  text-align: center;
+}
+
+.home-faq__hint {
+  display: none;
+  margin: 1.75rem 0 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-brand);
+}
+
+@media (min-width: 1024px) {
+  .home-faq__hint {
+    display: block;
+  }
+}
+
+.home-faq__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-line);
+}
+
+.home-faq__item {
+  border-bottom: 1px solid var(--color-line);
+  transition: background 0.35s ease;
+}
+
+.home-faq__item.is-open {
+  background: linear-gradient(90deg, rgb(25 118 210 / 0.1) 0%, rgb(25 118 210 / 0.03) 42%, transparent 100%);
+}
+
+.home-faq__trigger {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.85rem 1rem;
+  align-items: start;
+  width: 100%;
+  margin: 0;
+  padding: 1.15rem 0.15rem 1.15rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+@media (min-width: 768px) {
+  .home-faq__trigger {
+    gap: 1.15rem 1.35rem;
+    padding: 1.35rem 0.35rem 1.35rem 0.15rem;
+  }
+}
+
+.home-faq__num {
+  padding-top: 0.2rem;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-brand);
+  transition: color 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-faq__item.is-open .home-faq__num {
+  color: var(--color-brand-dark);
+  transform: translateY(0.05rem) scale(1.08);
+}
+
+.home-faq__q {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 1.7vw, 1.2rem);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  color: var(--color-brand-dark);
+  transition: color 0.25s ease;
+}
+
+.home-faq__trigger:hover .home-faq__q {
+  color: var(--color-brand);
+}
+
+.home-faq__item.is-open .home-faq__q {
+  color: var(--color-brand-dark);
+}
+
+.home-faq__toggle {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-top: 0.05rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-brand);
+  transition:
+    background 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-faq__trigger:hover .home-faq__toggle {
+  border-color: var(--color-brand);
+  color: var(--color-brand-dark);
+}
+
+.home-faq__item.is-open .home-faq__toggle {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: #fff;
+  transform: rotate(90deg);
+}
+
+.home-faq__toggle-icon {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
 .home-faq__panel {
-  max-width: 52rem;
-  margin-inline: auto;
-  border-radius: 0.85rem;
-  background:
-    linear-gradient(180deg, #f7fafc 0%, #eef3f8 100%);
-  box-shadow: inset 0 1px 0 white, 0 18px 40px rgb(13 71 161 / 0.06);
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-faq__item.is-open .home-faq__panel {
+  grid-template-rows: 1fr;
+}
+
+.home-faq__panel-inner {
   overflow: hidden;
+  min-height: 0;
+}
+
+.home-faq__answer {
+  margin: 0;
+  padding: 0 2.5rem 1.35rem 2.55rem;
+  max-width: 46rem;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  color: var(--color-ink-muted);
+  border-left: 2px solid var(--color-brand);
+  margin-left: 0.35rem;
+  opacity: 0;
+  transform: translateY(-0.25rem);
+  transition:
+    opacity 0.15s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .home-faq__answer {
+    padding: 0 3rem 1.55rem 3.35rem;
+    margin-left: 0.55rem;
+  }
+}
+
+.home-faq__item.is-open .home-faq__answer {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-faq__panel,
+  .home-faq__answer,
+  .home-faq__num,
+  .home-faq__toggle {
+    transition: none;
+  }
+
+  .home-faq__item.is-open .home-faq__toggle {
+    transform: none;
+  }
 }
 
 .home-features__layout {
@@ -2026,51 +2706,6 @@ onUnmounted(() => {
 
 .home-cta__title {
   color: white;
-}
-
-.home-faq__item {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.home-faq__item:not(:last-child) {
-  border-bottom: 1px solid var(--color-line);
-}
-
-.home-faq__item :deep(.app-disclosure__trigger) {
-  min-height: 3.25rem;
-  padding: 1.1rem 1.25rem;
-  font-size: 0.9375rem;
-}
-
-.home-faq__item :deep(.app-disclosure__trigger span.block) {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--color-brand-dark);
-  line-height: 1.45;
-}
-
-.home-faq__item :deep(.app-disclosure__trigger:hover) {
-  background: var(--color-accent-light);
-}
-
-.home-faq__item :deep(svg) {
-  color: var(--color-brand);
-}
-
-.home-faq__item :deep(.app-disclosure__body) {
-  padding: 0 1.25rem 1.25rem;
-  border-top: none;
-  background: color-mix(in srgb, var(--color-accent-light) 35%, white);
-}
-
-.home-faq__answer {
-  margin: 0;
-  padding-top: 0.25rem;
-  font-size: 0.875rem;
-  line-height: 1.75;
-  color: var(--color-ink-muted);
 }
 
 /* CTA « Prêt à créer vos évaluations ? » - fond blanc, libellé bleu */

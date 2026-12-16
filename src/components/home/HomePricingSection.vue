@@ -8,9 +8,6 @@ import { useAuthStore } from '@/stores/auth'
 import AppSkeleton from '@/components/ui/AppSkeleton.vue'
 import {
   Check,
-  CreditCard,
-  Lock,
-  ShieldCheck,
   Star,
   X,
 } from '@lucide/vue'
@@ -33,11 +30,19 @@ const audience = ref<AudienceTab>(
   auth.isStudent && !auth.isTeacher ? 'STUDENT' : 'TEACHER',
 )
 const billing = ref<BillingPeriod>('monthly')
+const audienceSwapName = ref('pricing-swap-right')
 
 const tabs: { id: AudienceTab; label: string }[] = [
   { id: 'TEACHER', label: 'Enseignant' },
   { id: 'STUDENT', label: 'Étudiant' },
 ]
+
+function setAudience(next: AudienceTab) {
+  if (next === audience.value) return
+  audienceSwapName.value =
+    next === 'STUDENT' ? 'pricing-swap-left' : 'pricing-swap-right'
+  audience.value = next
+}
 
 const audienceOffers = computed(() =>
   offers.value.filter((o) => (o.audience || '').toUpperCase() === audience.value),
@@ -87,7 +92,7 @@ function planBlurb(offer: OfferView, _index: number, _total: number) {
   if (audience.value === 'TEACHER') {
     return 'Accès complet : créer, diffuser et suivre vos épreuves. Seule la durée (donc le tarif) change.'
   }
-  return 'Accès complet : sessions, Droit Ludique et quiz inclus. Seule la durée (donc le tarif) change.'
+  return "Accès complet : sessions, fil d'actualité et quiz inclus. Seule la durée (donc le tarif) change."
 }
 
 function isFeatured(offer: OfferView, list: OfferView[]) {
@@ -111,7 +116,7 @@ function featureRows(_offer: OfferView, _index: number, _list: OfferView[]): Fea
     { label: 'Sessions accessibles', value: 'Illimité' },
     { label: 'Historique des passages', value: true },
     { label: 'Résultats détaillés', value: true },
-    { label: 'Droit Ludique & quiz', value: true },
+    { label: "Fil d'actualité & quiz", value: true },
     { label: 'Rappels & calendrier', value: true },
   ]
 }
@@ -195,198 +200,189 @@ onMounted(async () => {
   <section class="home-pricing" aria-labelledby="home-pricing-title">
     <div class="home-pricing__shell">
       <header v-reveal class="home-pricing__head">
-        <p class="home-pricing__kicker">Tarifs</p>
-        <h2 id="home-pricing-title" class="home-pricing__title">
-          Un abonnement clair,<br />pensé pour durer
-        </h2>
-        <p class="home-pricing__lead">
-          Choisissez votre profil, comparez les plans, puis payez en toute confiance :
-          Mobile Money ou carte bancaire.
-        </p>
+        <p class="home-pricing__kicker">Offres d’abonnement</p>
+        <div class="home-pricing__head-row">
+          <h2 id="home-pricing-title" class="home-pricing__title">
+            Un abonnement clair,<br />pensé pour durer
+          </h2>
+          <p class="home-pricing__lead">
+            Choisissez votre profil, comparez les plans, puis payez en toute confiance :
+            Mobile Money ou carte bancaire.
+          </p>
+        </div>
       </header>
 
-      <div
-        v-reveal="{ delay: 40 }"
-        class="home-pricing__audience"
-        role="tablist"
-        aria-label="Audience"
-      >
-        <button
-          v-for="tab in tabs"
-          :key="tab.id"
-          type="button"
-          role="tab"
-          class="home-pricing__audience-btn"
-          :class="{ 'home-pricing__audience-btn--on': audience === tab.id }"
-          :aria-selected="audience === tab.id"
-          @click="audience = tab.id"
+      <div v-reveal="{ delay: 40 }" class="home-pricing__controls">
+        <div
+          class="home-pricing__audience"
+          role="tablist"
+          aria-label="Audience"
         >
-          {{ tab.label }}
-        </button>
-      </div>
+          <span
+            class="home-pricing__audience-glider"
+            :class="{ 'is-student': audience === 'STUDENT' }"
+            aria-hidden="true"
+          />
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="home-pricing__audience-btn"
+            :class="{ 'home-pricing__audience-btn--on': audience === tab.id }"
+            :aria-selected="audience === tab.id"
+            @click="setAudience(tab.id)"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
 
-      <div
-        v-if="hasMonthlyOffers || hasAnnualOffers"
-        v-reveal="{ delay: 70 }"
-        class="home-pricing__billing"
-        role="group"
-        aria-label="Période de facturation"
-      >
-        <button
-          type="button"
-          class="home-pricing__billing-opt"
-          :class="{ 'home-pricing__billing-opt--on': billing === 'monthly' }"
-          :disabled="!hasMonthlyOffers"
-          @click="billing = 'monthly'"
+        <div
+          v-if="hasMonthlyOffers || hasAnnualOffers"
+          class="home-pricing__billing"
+          role="group"
+          aria-label="Période de facturation"
         >
-          Mensuel
-        </button>
-        <button
-          type="button"
-          class="home-pricing__billing-opt"
-          :class="{ 'home-pricing__billing-opt--on': billing === 'annual' }"
-          :disabled="!hasAnnualOffers"
-          @click="billing = 'annual'"
-        >
-          Annuel
-          <span v-if="hasAnnualOffers" class="home-pricing__billing-tag">Économisez</span>
-        </button>
-      </div>
-
-      <div
-        v-if="loading"
-        class="home-pricing__grid home-pricing__grid--shimmer"
-        style="--plan-cols: 3"
-        aria-busy="true"
-        aria-label="Chargement des offres"
-      >
-        <article
-          v-for="i in 3"
-          :key="i"
-          class="home-pricing__plan home-pricing__plan--shimmer"
-          :class="{ 'home-pricing__plan--featured': i === 2 }"
-        >
-          <div class="home-pricing__plan-head space-y-3">
-            <div class="flex items-center justify-between gap-3">
-              <AppSkeleton width="8rem" height="1.1rem" />
-              <AppSkeleton v-if="i === 2" width="5.5rem" height="1.35rem" rounded="full" />
-            </div>
-            <AppSkeleton width="90%" height="0.75rem" />
-            <AppSkeleton width="70%" height="0.75rem" />
-            <div class="flex items-end gap-2 pt-2">
-              <AppSkeleton width="1.25rem" height="1.25rem" />
-              <AppSkeleton width="4.5rem" height="2.25rem" />
-              <AppSkeleton width="3.5rem" height="0.85rem" />
-            </div>
-          </div>
-          <AppSkeleton height="2.85rem" />
-          <div class="space-y-3 pt-1">
-            <div v-for="f in 5" :key="f" class="flex items-center justify-between gap-3">
-              <AppSkeleton width="55%" height="0.7rem" />
-              <AppSkeleton width="1.1rem" height="1.1rem" rounded="full" />
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <p v-else-if="error" class="home-pricing__state home-pricing__state--error">
-        {{ error }}
-      </p>
-
-      <div
-        v-else
-        class="home-pricing__grid"
-        :style="{ '--plan-cols': Math.min(Math.max(visibleOffers.length, 1), 4) }"
-      >
-        <article
-          v-for="(offer, i) in visibleOffers"
-          :key="offer.id"
-          v-reveal="{ delay: 80 + i * 70 }"
-          class="home-pricing__plan"
-          :class="{ 'home-pricing__plan--featured': isFeatured(offer, visibleOffers) }"
-        >
-          <div class="home-pricing__plan-head">
-            <div class="home-pricing__plan-title-row">
-              <h3 class="home-pricing__plan-name">
-                {{ offer.name || offer.code }}
-              </h3>
-              <span
-                v-if="isFeatured(offer, visibleOffers)"
-                class="home-pricing__badge"
-              >
-                <Star class="w-3 h-3" aria-hidden="true" />
-                Populaire
-              </span>
-            </div>
-            <p class="home-pricing__plan-blurb">
-              {{ planBlurb(offer, i, visibleOffers.length) }}
-            </p>
-            <p class="home-pricing__plan-price">
-              <span class="home-pricing__currency">$</span>
-              <span class="home-pricing__amount">{{ formatPrice(offer.priceUsd) }}</span>
-              <span class="home-pricing__period">{{ durationLabel(offer.durationMonths) }}</span>
-            </p>
-          </div>
-
+          <span class="home-pricing__billing-label">Facturation</span>
           <button
             type="button"
-            class="home-pricing__cta"
-            :class="{ 'home-pricing__cta--featured': isFeatured(offer, visibleOffers) }"
-            @click="openCheckout(offer)"
+            class="home-pricing__billing-opt"
+            :class="{ 'home-pricing__billing-opt--on': billing === 'monthly' }"
+            :disabled="!hasMonthlyOffers"
+            @click="billing = 'monthly'"
           >
-            Choisir ce plan
+            Mensuelle
           </button>
-
-          <ul class="home-pricing__features">
-            <li
-              v-for="row in featureRows(offer, i, visibleOffers)"
-              :key="row.label"
-              class="home-pricing__feature"
-            >
-              <span class="home-pricing__feature-label">{{ row.label }}</span>
-              <span
-                v-if="typeof row.value === 'boolean'"
-                class="home-pricing__feature-icon"
-                :class="row.value ? 'is-yes' : 'is-no'"
-                :aria-label="row.value ? 'Inclus' : 'Non inclus'"
-              >
-                <Check v-if="row.value" class="w-3.5 h-3.5" stroke-width="2.5" />
-                <X v-else class="w-3.5 h-3.5" />
-              </span>
-              <span v-else class="home-pricing__feature-value">{{ row.value }}</span>
-            </li>
-          </ul>
-        </article>
+          <button
+            type="button"
+            class="home-pricing__billing-opt"
+            :class="{ 'home-pricing__billing-opt--on': billing === 'annual' }"
+            :disabled="!hasAnnualOffers"
+            @click="billing = 'annual'"
+          >
+            Annuelle
+            <span v-if="hasAnnualOffers" class="home-pricing__billing-tag">Avantage</span>
+          </button>
+        </div>
       </div>
 
-      <div v-reveal="{ delay: 180 }" class="home-pricing__foot">
-        <div class="home-pricing__trust-row">
-          <span class="home-pricing__trust-item">
-            <Lock class="w-3.5 h-3.5" aria-hidden="true" />
-            Paiement chiffré
-          </span>
-          <span class="home-pricing__trust-item">
-            <ShieldCheck class="w-3.5 h-3.5" aria-hidden="true" />
-            Mobile Money &amp; carte
-          </span>
-          <span class="home-pricing__trust-item">
-            <CreditCard class="w-3.5 h-3.5" aria-hidden="true" />
-            Suivi du paiement en direct
-          </span>
+      <div class="home-pricing__stage">
+        <div
+          v-if="loading"
+          class="home-pricing__board home-pricing__board--shimmer"
+          style="--plan-cols: 3"
+          aria-busy="true"
+          aria-label="Chargement des offres"
+        >
+          <article
+            v-for="i in 3"
+            :key="i"
+            class="home-pricing__plan home-pricing__plan--shimmer"
+            :class="{ 'home-pricing__plan--featured': i === 2 }"
+          >
+            <div class="space-y-3">
+              <AppSkeleton width="7rem" height="0.85rem" />
+              <AppSkeleton width="5.5rem" height="2.2rem" />
+              <AppSkeleton width="90%" height="0.65rem" />
+            </div>
+            <AppSkeleton height="2.6rem" />
+            <div class="space-y-3">
+              <div v-for="f in 5" :key="f" class="flex items-center justify-between gap-3">
+                <AppSkeleton width="55%" height="0.65rem" />
+                <AppSkeleton width="1rem" height="1rem" />
+              </div>
+            </div>
+          </article>
         </div>
-        <a href="#faq" class="home-pricing__foot-link">Des questions ? Voir la FAQ</a>
+
+        <p v-else-if="error" class="home-pricing__state home-pricing__state--error">
+          {{ error }}
+        </p>
+
+        <Transition v-else :name="audienceSwapName" mode="out-in">
+          <div
+            :key="`${audience}-${billing}`"
+            class="home-pricing__board"
+            :style="{ '--plan-cols': Math.min(Math.max(visibleOffers.length, 1), 4) }"
+          >
+            <article
+              v-for="(offer, i) in visibleOffers"
+              :key="offer.id"
+              class="home-pricing__plan"
+              :class="{ 'home-pricing__plan--featured': isFeatured(offer, visibleOffers) }"
+              :style="{ '--plan-delay': `${i * 55}ms` }"
+            >
+              <div class="home-pricing__plan-head">
+                <div class="home-pricing__plan-meta">
+                  <h3 class="home-pricing__plan-name">
+                    {{ offer.name || offer.code }}
+                  </h3>
+                  <span
+                    v-if="isFeatured(offer, visibleOffers)"
+                    class="home-pricing__badge"
+                  >
+                    <Star class="w-3 h-3" aria-hidden="true" />
+                    Recommandé
+                  </span>
+                </div>
+                <p class="home-pricing__plan-price">
+                  <span class="home-pricing__currency">USD</span>
+                  <span class="home-pricing__amount">{{ formatPrice(offer.priceUsd) }}</span>
+                  <span class="home-pricing__period">{{ durationLabel(offer.durationMonths) }}</span>
+                </p>
+                <p class="home-pricing__plan-blurb">
+                  {{ planBlurb(offer, i, visibleOffers.length) }}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                class="home-pricing__cta"
+                :class="{ 'home-pricing__cta--featured': isFeatured(offer, visibleOffers) }"
+                @click="openCheckout(offer)"
+              >
+                Souscrire
+              </button>
+
+              <ul class="home-pricing__features">
+                <li
+                  v-for="row in featureRows(offer, i, visibleOffers)"
+                  :key="row.label"
+                  class="home-pricing__feature"
+                >
+                  <span class="home-pricing__feature-label">{{ row.label }}</span>
+                  <span
+                    v-if="typeof row.value === 'boolean'"
+                    class="home-pricing__feature-icon"
+                    :class="row.value ? 'is-yes' : 'is-no'"
+                    :aria-label="row.value ? 'Inclus' : 'Non inclus'"
+                  >
+                    <Check v-if="row.value" class="w-3.5 h-3.5" stroke-width="2.5" />
+                    <X v-else class="w-3.5 h-3.5" />
+                  </span>
+                  <span v-else class="home-pricing__feature-value">{{ row.value }}</span>
+                </li>
+              </ul>
+            </article>
+          </div>
+        </Transition>
       </div>
     </div>
-
   </section>
 </template>
 
 <style scoped>
 .home-pricing {
-  padding: 5rem 0 5.5rem;
+  position: relative;
+  padding: 3.75rem 0 4.5rem;
   background:
-    radial-gradient(ellipse 70% 45% at 50% -10%, color-mix(in srgb, var(--color-brand) 8%, transparent), transparent 70%),
-    linear-gradient(180deg, #f8fafc 0%, #ffffff 42%, #ffffff 100%);
+    linear-gradient(180deg, #f3f6fa 0%, #f7f9fc 38%, #ffffff 100%);
+}
+
+@media (min-width: 1024px) {
+  .home-pricing {
+    padding: 5.25rem 0 6rem;
+  }
 }
 
 .home-pricing__shell {
@@ -408,25 +404,37 @@ onMounted(async () => {
 }
 
 .home-pricing__head {
-  max-width: 38rem;
-  margin: 0 auto 2rem;
-  text-align: center;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-brand-dark) 14%, transparent);
 }
 
 .home-pricing__kicker {
-  margin: 0 0 0.55rem;
-  font-size: 0.72rem;
+  margin: 0 0 1rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-brand);
+}
+
+.home-pricing__head-row {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 900px) {
+  .home-pricing__head-row {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 3rem;
+    align-items: end;
+  }
 }
 
 .home-pricing__title {
   margin: 0;
-  font-family: var(--font-sans);
-  font-size: clamp(1.85rem, 3.6vw, 2.75rem);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.4vw, 2.65rem);
+  font-weight: 750;
   letter-spacing: -0.035em;
   line-height: 1.12;
   color: var(--color-brand-dark);
@@ -434,111 +442,141 @@ onMounted(async () => {
 }
 
 .home-pricing__lead {
-  margin: 1rem auto 0;
+  margin: 0;
   max-width: 32rem;
-  font-size: 1rem;
+  font-size: 0.95rem;
   line-height: 1.65;
   color: var(--color-ink-muted);
 }
 
-.home-pricing__audience {
+@media (min-width: 900px) {
+  .home-pricing__lead {
+    justify-self: end;
+    text-align: right;
+  }
+}
+
+.home-pricing__controls {
   display: flex;
-  justify-content: center;
-  gap: 2rem;
-  margin-bottom: 1.25rem;
-  border-bottom: 1px solid var(--color-line);
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1.5rem 0 1.75rem;
+}
+
+@media (min-width: 768px) {
+  .home-pricing__controls {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+}
+
+.home-pricing__audience {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(100%, 22rem);
+  padding: 0.2rem;
+  border: 1px solid color-mix(in srgb, var(--color-brand-dark) 16%, transparent);
+  background: #fff;
+}
+
+.home-pricing__audience-glider {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: calc(50% - 0.2rem);
+  height: calc(100% - 0.4rem);
+  background: var(--color-brand-dark);
+  pointer-events: none;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.home-pricing__audience-glider.is-student {
+  transform: translateX(100%);
 }
 
 .home-pricing__audience-btn {
   position: relative;
-  padding: 0.7rem 0.1rem 0.95rem;
+  z-index: 1;
+  min-height: 2.55rem;
+  padding: 0.55rem 1rem;
   border: 0;
   background: transparent;
   color: var(--color-ink-muted);
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   cursor: pointer;
-  transition: color 0.15s ease;
-}
-
-.home-pricing__audience-btn::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: transparent;
-  transition: background 0.15s ease;
+  transition: color 0.22s ease;
 }
 
 .home-pricing__audience-btn--on {
-  color: var(--color-brand-dark);
-}
-
-.home-pricing__audience-btn--on::after {
-  background: var(--color-brand-dark);
+  color: #fff;
 }
 
 .home-pricing__billing {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem;
-  margin: 0 auto 2.25rem;
-  padding: 0.22rem;
-  border: 1px solid var(--color-line);
-  border-radius: 0.5rem;
-  background: white;
-  width: fit-content;
-  box-shadow: 0 8px 24px rgb(15 23 42 / 0.04);
+  gap: 0.35rem 0.75rem;
+}
+
+.home-pricing__billing-label {
+  margin-right: 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-brand-dark) 42%, transparent);
 }
 
 .home-pricing__billing-opt {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2.25rem;
-  padding: 0.35rem 1.05rem;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.25rem 0;
   border: 0;
-  border-radius: 0.35rem;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--color-ink-muted);
-  font-size: 0.8125rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .home-pricing__billing-opt--on {
-  background: var(--color-brand-dark);
-  color: white;
+  color: var(--color-brand-dark);
+  border-bottom-color: var(--color-brand);
 }
 
 .home-pricing__billing-opt:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
 .home-pricing__billing-tag {
-  padding: 0.12rem 0.4rem;
-  border-radius: 0.25rem;
-  background: color-mix(in srgb, #16a34a 18%, white);
-  color: #15803d;
-  font-size: 0.62rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--color-brand) 35%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 8%, white);
+  color: var(--color-brand);
+  font-size: 0.6rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.home-pricing__billing-opt--on .home-pricing__billing-tag {
-  background: rgb(255 255 255 / 0.18);
-  color: white;
 }
 
 .home-pricing__state {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
   min-height: 12rem;
   color: var(--color-ink-muted);
   font-size: 0.9375rem;
@@ -549,138 +587,133 @@ onMounted(async () => {
   color: var(--color-danger, #b91c1c);
 }
 
-.home-pricing__plan--shimmer {
-  pointer-events: none;
-  min-height: 22rem;
-}
-
-.home-pricing__grid--shimmer {
-  margin-top: 0.25rem;
-}
-
-.home-pricing__grid {
+.home-pricing__board {
   display: grid;
-  gap: 1.1rem;
+  gap: 1px;
   grid-template-columns: 1fr;
-  align-items: stretch;
+  background: color-mix(in srgb, var(--color-brand-dark) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-brand-dark) 14%, transparent);
+  box-shadow:
+    0 1px 0 rgb(15 23 42 / 0.02),
+    0 24px 48px rgb(13 47 92 / 0.05);
 }
 
-@media (min-width: 640px) {
-  .home-pricing__grid {
+@media (min-width: 720px) {
+  .home-pricing__board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1100px) {
-  .home-pricing__grid {
+  .home-pricing__board {
     grid-template-columns: repeat(var(--plan-cols, 3), minmax(0, 1fr));
-    gap: 1.25rem;
   }
+}
+
+.home-pricing__plan--shimmer {
+  pointer-events: none;
+  min-height: 20rem;
+  animation: none;
 }
 
 .home-pricing__plan {
   display: flex;
   flex-direction: column;
-  gap: 1.2rem;
+  gap: 1.25rem;
   min-width: 0;
-  padding: 1.6rem 1.35rem 1.4rem;
-  background: white;
-  border: 1px solid color-mix(in srgb, var(--color-line) 85%, var(--color-brand));
-  border-radius: 1rem;
-  box-shadow:
-    0 1px 0 rgb(15 23 42 / 0.03),
-    0 18px 40px rgb(13 71 161 / 0.06);
-  transition:
-    transform 0.22s ease,
-    box-shadow 0.22s ease,
-    border-color 0.22s ease;
+  padding: 1.6rem 1.4rem 1.45rem;
+  background: #fff;
+  transition: background 0.2s ease;
+  animation: pricing-plan-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--plan-delay, 0ms);
 }
 
 .home-pricing__plan:hover {
-  transform: translateY(-3px);
-  box-shadow:
-    0 1px 0 rgb(15 23 42 / 0.03),
-    0 24px 48px rgb(13 71 161 / 0.1);
+  background: #fbfcfe;
 }
 
 .home-pricing__plan--featured {
-  background: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--color-accent-light) 92%, white) 0%,
-    white 55%
-  );
-  border-color: color-mix(in srgb, var(--color-brand) 28%, var(--color-line));
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-brand) 12%, transparent),
-    0 22px 50px rgb(13 71 161 / 0.12);
+  position: relative;
+  background: #f7faff;
+  box-shadow: inset 0 3px 0 0 var(--color-brand);
+}
+
+.home-pricing__plan--featured:hover {
+  background: #f4f8ff;
 }
 
 .home-pricing__plan-head {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.7rem;
 }
 
-.home-pricing__plan-title-row {
+.home-pricing__plan-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.65rem;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  min-height: 1.4rem;
 }
 
 .home-pricing__plan-name {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--color-brand-dark);
 }
 
 .home-pricing__badge {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.22rem 0.55rem;
-  border-radius: 0.35rem;
-  background: var(--color-brand-dark);
-  color: white;
-  font-size: 0.65rem;
+  padding: 0.18rem 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
+  background: #fff;
+  color: var(--color-brand);
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.home-pricing__plan-blurb {
-  margin: 0;
-  min-height: 2.7em;
-  font-size: 0.84rem;
-  line-height: 1.5;
-  color: var(--color-ink-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .home-pricing__plan-price {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.15rem 0.3rem;
-  margin-top: 0.2rem;
+  gap: 0.35rem 0.45rem;
 }
 
 .home-pricing__currency {
-  font-size: 1.15rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  color: var(--color-brand);
+  letter-spacing: 0.12em;
+  color: color-mix(in srgb, var(--color-brand-dark) 48%, transparent);
 }
 
 .home-pricing__amount {
-  font-size: clamp(2.1rem, 4.5vw, 2.65rem);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 4.2vw, 2.85rem);
+  font-weight: 750;
   letter-spacing: -0.045em;
   line-height: 1;
-  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-brand-dark);
 }
 
 .home-pricing__period {
-  font-size: 0.84rem;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+}
+
+.home-pricing__plan-blurb {
+  margin: 0;
+  min-height: 2.6em;
+  font-size: 0.8125rem;
+  line-height: 1.55;
   color: var(--color-ink-muted);
 }
 
@@ -689,46 +722,45 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 2.9rem;
-  padding: 0.75rem 1rem;
+  min-height: 2.75rem;
+  margin-top: auto;
+  padding: 0.7rem 1rem;
   border: 1px solid var(--color-brand-dark);
-  border-radius: 0.55rem;
-  background: white;
+  background: #fff;
   color: var(--color-brand-dark);
-  font-size: 0.9rem;
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
   font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
   transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.15s ease;
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .home-pricing__cta:hover {
-  background: color-mix(in srgb, var(--color-brand) 6%, white);
+  background: var(--color-brand-dark);
+  color: #fff;
 }
 
 .home-pricing__cta--featured {
-  border-color: transparent;
-  background: var(--color-brand-dark);
-  color: white;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
 }
 
 .home-pricing__cta--featured:hover {
-  background: var(--color-brand);
-}
-
-.home-pricing__cta:active {
-  transform: scale(0.985);
+  background: var(--color-brand-dark);
+  border-color: var(--color-brand-dark);
 }
 
 .home-pricing__features {
   margin: 0;
-  padding: 0.2rem 0 0;
+  padding: 0.15rem 0 0;
   list-style: none;
-  display: grid;
-  border-top: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--color-brand-dark) 10%, transparent);
 }
 
 .home-pricing__feature {
@@ -736,10 +768,10 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  min-height: 2.6rem;
-  padding: 0.55rem 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 65%, transparent);
-  font-size: 0.8125rem;
+  min-height: 2.4rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-brand-dark) 7%, transparent);
+  font-size: 0.8rem;
 }
 
 .home-pricing__feature:last-child {
@@ -753,7 +785,8 @@ onMounted(async () => {
 .home-pricing__feature-value {
   flex-shrink: 0;
   font-weight: 650;
-  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-brand-dark);
 }
 
 .home-pricing__feature-icon {
@@ -761,65 +794,84 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 1.35rem;
-  height: 1.35rem;
-  border-radius: 0.3rem;
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 .home-pricing__feature-icon.is-yes {
-  background: color-mix(in srgb, #16a34a 14%, white);
-  color: #15803d;
+  color: var(--color-brand);
 }
 
 .home-pricing__feature-icon.is-no {
-  background: color-mix(in srgb, var(--color-ink-faint) 16%, white);
   color: var(--color-ink-faint);
 }
 
-.home-pricing__foot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.15rem;
-  margin-top: 2.35rem;
+.home-pricing__stage {
+  position: relative;
+  overflow: hidden;
 }
 
-.home-pricing__trust-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.65rem 1.35rem;
+@keyframes pricing-plan-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.55rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.home-pricing__trust-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  font-weight: 550;
-  color: var(--color-ink-muted);
+/* out-in : pas de position absolute (sinon la FAQ remonte sur les plans) */
+.pricing-swap-left-enter-active,
+.pricing-swap-left-leave-active,
+.pricing-swap-right-enter-active,
+.pricing-swap-right-leave-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.home-pricing__foot-link {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-brand);
-  text-decoration: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
+.pricing-swap-left-enter-from {
+  opacity: 0;
+  transform: translateX(0.85rem);
 }
 
-.home-pricing__foot-link:hover {
-  border-bottom-color: var(--color-brand);
+.pricing-swap-left-leave-to {
+  opacity: 0;
+  transform: translateX(-0.65rem);
 }
 
-@media (max-width: 639px) {
+.pricing-swap-right-enter-from {
+  opacity: 0;
+  transform: translateX(-0.85rem);
+}
+
+.pricing-swap-right-leave-to {
+  opacity: 0;
+  transform: translateX(0.65rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-pricing__audience-glider,
+  .home-pricing__audience-btn,
+  .pricing-swap-left-enter-active,
+  .pricing-swap-left-leave-active,
+  .pricing-swap-right-enter-active,
+  .pricing-swap-right-leave-active,
   .home-pricing__plan {
-    padding: 1.35rem 1.1rem 1.25rem;
+    transition: none;
+    animation: none;
   }
 
-  .home-pricing__audience {
-    gap: 1.35rem;
+  .home-pricing__audience-glider.is-student {
+    transform: translateX(100%);
   }
+}
 
+@media (max-width: 719px) {
+  .home-pricing__plan {
+    padding: 1.4rem 1.15rem 1.3rem;
+  }
 }
 </style>

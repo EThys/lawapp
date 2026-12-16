@@ -19,7 +19,8 @@ export const vReveal: Directive<HTMLElement, RevealBinding> = {
   mounted(el, binding) {
     const { delay, from } = parseRevealBinding(binding.value)
     el.classList.add('reveal', `reveal--${from}`)
-    if (delay) el.style.transitionDelay = `${delay}ms`
+    // Délai court uniquement pour un stagger local, pas pour tout lancer d’un coup hors viewport.
+    if (delay) el.style.transitionDelay = `${Math.min(delay, 180)}ms`
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -28,7 +29,8 @@ export const vReveal: Directive<HTMLElement, RevealBinding> = {
           observer.unobserve(el)
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+      // Déclenche quand l’élément entre vraiment dans la zone visible.
+      { threshold: 0.2, rootMargin: '0px 0px -12% 0px' },
     )
     observer.observe(el)
   },
